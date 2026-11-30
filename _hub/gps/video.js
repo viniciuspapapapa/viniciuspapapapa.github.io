@@ -72,12 +72,40 @@
   }
 
   /* ------------------------------------------------------------------ blocos do mapa */
-  async function baixarBlocos(pl, cache) {
-    const lista = [...pl.blocos].filter(k => !cache.has(pl.base + k)); let feitos = 0, falhas = 0;
+  async function baixarBlocos(pl, cache, conjunto) {
+    const lista = [...(conjunto || pl.blocos)].filter(k => !cache.has(pl.base + k)); let feitos = 0, falhas = 0;
     const um = k => new Promise(res => { const [z, x, y] = k.split("/"), img = new Image(); img.crossOrigin = "anonymous"; const fim = ok => { clearTimeout(to); if (!ok) falhas++; cache.set(pl.base + k, ok ? img : null); feitos++; res(); }; const to = setTimeout(() => fim(false), 20000); img.onload = () => fim(true); img.onerror = () => fim(false); img.src = URLS[pl.base](z, x, y); });
     const fila = lista.slice(); const trab = async () => { while (fila.length && !CANCELAR) { await um(fila.shift()); if (feitos % 8 === 0) barra(feitos / Math.max(1, lista.length) * 0.15, "Baixando o mapa: " + feitos + " de " + lista.length + " blocos…"); } };
     await Promise.all(Array.from({ length: 8 }, trab));
     if (falhas > lista.length * 0.3) window.HUB.toast(falhas + " blocos do mapa não carregaram; o vídeo terá áreas em cinza.", 6000);
+  }
+
+  /* blocos de mapa só dos quadros indicados (kit para a peça) */
+  function blocosDe(pl, idxs) {
+    const n2 = Math.pow(2, pl.z), out = new Set();
+    idxs.forEach(i => { const c = pl.cams[i], x0 = Math.floor((c.x - pl.ox / pl.k) / TILE), x1 = Math.floor((c.x + (pl.W - pl.ox) / pl.k) / TILE), y0 = Math.floor((c.y - pl.oy / pl.k) / TILE), y1 = Math.floor((c.y + (pl.H - pl.oy) / pl.k) / TILE); for (let x = x0; x <= x1; x++) for (let y = Math.max(0, y0); y <= Math.min(n2 - 1, y1); y++) out.add(pl.z + "/" + (((x % n2) + n2) % n2) + "/" + y); });
+    return out;
+  }
+  /* quadro do vídeo que mostra o instante T do relatório */
+  function quadroDoTempo(pl, T) { for (let i = pl.holdIni; i < pl.holdIni + pl.nMain; i++) if (pl.tempos[i] >= T) return i; return pl.holdIni + pl.nMain - 1; }
+  /* momentos-chave escolhidos automaticamente: início, horário dos fatos, paradas mais longas, lacunas que terminam
+     em outro lugar, primeira passagem pelo local dos fatos e fim */
+  function momentosAuto(pl) {
+    const g = pl.g, m = [], add = (T, rot) => { if (T == null || T < pl.T0 || T > pl.T1) return; if (m.some(x => Math.abs(x.T - T) < 60000)) return; m.push({ T, rot }); };
+    add(pl.T0, "Início do período com registros");
+    if (pl.fato != null) add(pl.fato, "Horário dos fatos");
+    pl.rs.forEach(r => {
+      r.lacunas.filter(l => l.d > 500).sort((a, b) => b.dur - a.dur).slice(0, 2).forEach(l => { add(l.ini + 1000, r.v.nome + ": início de período sem registro de " + g.dur(l.dur)); add(l.fim, r.v.nome + ": reaparece a " + g.km(l.d) + " de onde sumiu"); });
+      r.paradas.slice().sort((a, b) => b.dur - a.dur).slice(0, 2).forEach(p => add(p.ini + Math.min(p.dur / 2, 120000), r.v.nome + ": parada de " + g.dur(p.dur)));
+      if (r.passagens && r.passagens.length) add(r.passagens[0].ini, r.v.nome + ": primeira passagem pelo raio do local dos fatos");
+    });
+    add(pl.T1, "Fim do período com registros");
+    return m.sort((a, b) => a.T - b.T).slice(0, 12);
+  }
+  /* legenda de um quadro: situação de cada viatura naquele instante */
+  function legendaDe(pl, i) {
+    const g = pl.g, T = pl.tempos[i];
+    return pl.vs.map(v => { const p = g.posicao(v.r, T); if (!p) return ""; return v.r.v.nome + ": " + situacao(g, v.r, p, T) + (g.E.local ? ", a " + g.km(g.dist(p, g.E.local)) + " do local dos fatos" : "") + (p.p && p.p.end ? ", " + p.p.end : ""); }).filter(Boolean).join("; ");
   }
 
   /* ------------------------------------------------------------------ desenho */
@@ -247,8 +275,11 @@
       const cod = await codecH264(pl.W, pl.H), t0 = performance.now();
       const res = cod ? await gerarWebCodecs(pl, cv, ctx, CACHE, cod) : await gerarTempoReal(pl, cv, ctx, CACHE);
       const nome = "Trajeto GPS - " + g.nomeArq() + "." + res.ext; g.baixarArquivo(res.blob, nome);
-      barra(null, "Vídeo gerado em " + g.dur(performance.now() - t0) + ": " + nome + " · " + Math.round(pl.N / FPS) + " s · " + pl.W + "×" + pl.H + " · " + (res.blob.size / 1048576).toFixed(1).replace(".", ",") + " MB" + (res.ext !== "mp4" ? " (formato WebM: este navegador não grava MP4; abre no Chrome, no Edge e no VLC)" : cod && cod.mux === "vp9" ? " (MP4 com VP9: se não abrir no Windows, use o VLC)" : "") + ".");
+      const hash = window.KIT_PECA ? await window.KIT_PECA.sha256(res.blob) : "";
+      window.GPS_VIDEO = { blob: res.blob, nome, hash, tam: res.blob.size, dur: pl.N / FPS, W: pl.W, H: pl.H, pl };
+      barra(null, "Vídeo gerado em " + g.dur(performance.now() - t0) + ": " + nome + " · " + Math.round(pl.N / FPS) + " s · " + pl.W + "×" + pl.H + " · " + (res.blob.size / 1048576).toFixed(1).replace(".", ",") + " MB" + (hash ? " · SHA-256 " + hash : "") + (res.ext !== "mp4" ? " (formato WebM: este navegador não grava MP4; abre no Chrome, no Edge e no VLC)" : cod && cod.mux === "vp9" ? " (MP4 com VP9: se não abrir no Windows, use o VLC)" : "") + ".");
     } catch (e) { barra(null, e && e.message === "cancelado" ? "Geração cancelada." : "Não foi possível gerar o vídeo: " + (e && e.message || e)); }
     finally { GERANDO = false; CANCELAR = false; $("#vGerar").disabled = false; $("#vCancelar").hidden = true; }
   };
+  window.GPS_VID = { planejar, baixarBlocos, blocosDe, quadro, quadroDoTempo, momentosAuto, legendaDe, CACHE, FPS };
 })();

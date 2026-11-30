@@ -45,15 +45,25 @@
     }
     const blocos = new Set(); let ult = "";
     quadros.forEach(q => { const z = Math.floor(q.cam.fz), S = TILE * Math.pow(2, q.cam.fz), n2 = Math.pow(2, z); const x0 = Math.floor((q.cam.x - ox / S) * n2), x1 = Math.floor((q.cam.x + (W - ox) / S) * n2), y0 = Math.floor((q.cam.y - oy / S) * n2), y1 = Math.floor((q.cam.y + (H - oy) / S) * n2), ch = [z, x0, x1, y0, y1].join(); if (ch === ult) return; ult = ch; for (let x = x0; x <= x1; x++) for (let y = Math.max(0, y0); y <= Math.min(n2 - 1, y1); y++) blocos.add(z + "/" + (((x % n2) + n2) % n2) + "/" + y); });
-    return { g, W, H, u, evs, pts, painelW, barH, ox, oy, quadros, N, blocos, base: g.base() || "sat", caso: ($("#caso").value || "").trim() };
+    return { g, W, H, u, evs, pts, painelW, barH, ox, oy, quadros, N, blocos, ini, seg, base: g.base() || "sat", caso: ($("#caso").value || "").trim() };
   }
-  async function baixarBlocos(pl, cache) {
-    const lista = [...pl.blocos].filter(k => !cache.has(pl.base + k)); let feitos = 0, falhas = 0;
+  async function baixarBlocos(pl, cache, conjunto) {
+    const lista = [...(conjunto || pl.blocos)].filter(k => !cache.has(pl.base + k)); let feitos = 0, falhas = 0;
     const um = k => new Promise(res => { const [z, x, y] = k.split("/"), img = new Image(); img.crossOrigin = "anonymous"; const fim = ok => { clearTimeout(to); if (!ok) falhas++; cache.set(pl.base + k, ok ? img : null); feitos++; res(); }; const to = setTimeout(() => fim(false), 20000); img.onload = () => fim(true); img.onerror = () => fim(false); img.src = URLS[pl.base](z, x, y); });
     const fila = lista.slice(); const trab = async () => { while (fila.length && !CANCELAR) { await um(fila.shift()); if (feitos % 8 === 0) barra(feitos / Math.max(1, lista.length) * 0.2, "Baixando o mapa: " + feitos + " de " + lista.length + " blocos…"); } };
     await Promise.all(Array.from({ length: 8 }, trab));
     if (falhas > lista.length * 0.3) window.HUB.toast(falhas + " blocos do mapa não carregaram; o vídeo terá áreas em cinza.", 6000);
   }
+
+  /* kit para a peça: blocos de mapa só dos quadros indicados, quadro final de cada evento e legendas */
+  function blocosDe(pl, idxs) {
+    const out = new Set();
+    idxs.forEach(i => { const q = pl.quadros[i], cam = q.cam, z = Math.floor(cam.fz), S = TILE * Math.pow(2, cam.fz), n2 = Math.pow(2, z); const x0 = Math.floor((cam.x - pl.ox / S) * n2), x1 = Math.floor((cam.x + (pl.W - pl.ox) / S) * n2), y0 = Math.floor((cam.y - pl.oy / S) * n2), y1 = Math.floor((cam.y + (pl.H - pl.oy) / S) * n2); for (let x = x0; x <= x1; x++) for (let y = Math.max(0, y0); y <= Math.min(n2 - 1, y1); y++) out.add(z + "/" + (((x % n2) + n2) % n2) + "/" + y); });
+    return out;
+  }
+  const quadroDoEvento = (pl, k) => pl.ini + k * pl.seg + pl.seg - 1;
+  function momentosAuto(pl) { const com = pl.evs.map((e, k) => ({ e, k })).filter(x => x.e.pts.length); return (com.length ? com : pl.evs.map((e, k) => ({ e, k }))).slice(0, 12).map(x => x.k); }
+  function legendaDe(pl, k) { const g = pl.g, e = pl.evs[k], fora = g.E.pts.filter(p => e.pts.includes(p.id) && p.fora); return e.texto.replace(/\.$/, "") + (e.fonte ? " (fonte nos autos: " + e.fonte + ")" : "") + (e.pts.length ? ". Pontos ligados no mapa: " + g.E.pts.filter(p => e.pts.includes(p.id) && !p.fora).map(p => p.codigo || p.rotulo || g.catRot(p.cat)).slice(0, 6).join("; ") : "") + (fora.length ? ". O documento traz coordenada fora da área do caso (" + fora.map(p => g.km(p.dCentro)).join(", ") + ")" : "") + "."; }
 
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function quebra(c, txt, max, linhas) { const ps = String(txt || "").split(/\s+/), out = []; let l = ""; for (const p of ps) { const t = l ? l + " " + p : p; if (c.measureText(t).width > max && l) { out.push(l); l = p; if (out.length === linhas) break; } else l = t; } if (out.length < linhas && l) out.push(l); else if (out.length === linhas && l && ps.length) out[linhas - 1] = out[linhas - 1].replace(/\s*\S*$/, "") + "…"; return out; }
@@ -155,8 +165,11 @@
       const cod = await codecH264(pl.W, pl.H), t0 = performance.now();
       const res = cod ? await gerarWebCodecs(pl, cv, ctx, CACHE, cod) : await gerarTempoReal(pl, cv, ctx, CACHE);
       const nome = "Cronologia ambiental - " + g.nomeArq() + "." + res.ext; g.baixarArquivo(res.blob, nome);
-      barra(null, "Vídeo gerado em " + Math.round((performance.now() - t0) / 1000) + " s: " + nome + " · " + Math.round(pl.N / FPS) + " s · " + pl.W + "×" + pl.H + " · " + (res.blob.size / 1048576).toFixed(1).replace(".", ",") + " MB.");
+      const hash = window.KIT_PECA ? await window.KIT_PECA.sha256(res.blob) : "";
+      window.AMB_VIDEO = { blob: res.blob, nome, hash, tam: res.blob.size, dur: pl.N / FPS, W: pl.W, H: pl.H, pl };
+      barra(null, "Vídeo gerado em " + Math.round((performance.now() - t0) / 1000) + " s: " + nome + " · " + Math.round(pl.N / FPS) + " s · " + pl.W + "×" + pl.H + " · " + (res.blob.size / 1048576).toFixed(1).replace(".", ",") + " MB" + (hash ? " · SHA-256 " + hash : "") + ".");
     } catch (e) { barra(null, e && e.message === "cancelado" ? "Geração cancelada." : "Não foi possível gerar o vídeo: " + (e && e.message || e)); }
     finally { GERANDO = false; CANCELAR = false; $("#vGerar").disabled = false; $("#vCancelar").hidden = true; }
   };
+  window.AMB_VID = { planejar, baixarBlocos, blocosDe, quadro, quadroDoEvento, momentosAuto, legendaDe, CACHE, FPS };
 })();

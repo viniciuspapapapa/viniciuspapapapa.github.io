@@ -12,7 +12,9 @@
            { t: "tab", cab, linhas, larg }  tabela (larg: proporções das colunas)
            { t: "fecho", texto }      fecho centralizado ("Termos em que, pede deferimento.")
            { t: "data", texto }       local e data
-           { t: "ass", nome, linhas } assinatura */
+           { t: "ass", nome, linhas } assinatura
+           { t: "img", dados, tipo, larg, alt, legenda }  imagem centralizada (dados: Uint8Array PNG ou JPEG;
+                                      larg e alt em centímetros), com legenda opcional abaixo */
 (function (root) {
   "use strict";
   const X = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -37,9 +39,16 @@
       w.map(x => '<w:gridCol w:w="' + x + '"/>').join("") + "</w:tblGrid>" + (b.cab ? linha(b.cab, true) : "") + b.linhas.map(l => linha(l)).join("") + "</w:tbl>" + para('<w:spacing w:after="120"/>');
   }
 
+  const EMU = cm => Math.round(cm * 360000);
+  function figura(b, n) {
+    const cx = EMU(b.larg || 15), cy = EMU(b.alt || 8.4);
+    const graf = '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="' + (900 + n) + '" name="Figura ' + n + '"' + (b.legenda ? ' descr="' + X(b.legenda).replace(/"/g, "&quot;") + '"' : "") + '/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="' + (900 + n) + '" name="figura' + n + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdFig' + n + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+    return para('<w:keepNext/><w:spacing w:before="120" w:after="' + (b.legenda ? 60 : 240) + '"/><w:jc w:val="center"/>', graf) + (b.legenda ? para('<w:spacing w:after="240"/><w:jc w:val="center"/>', runs(typeof b.legenda === "string" ? [[b.legenda, "i"]] : b.legenda, 18)) : "");
+  }
+
   function corpo(blocos) {
     const out = [];
-    let assinaturas = 0;
+    let assinaturas = 0, figuras = 0;
     for (const b of blocos) {
       switch (b.t) {
         case "end": out.push(para('<w:spacing w:after="720" w:line="312" w:lineRule="auto"/><w:jc w:val="both"/>', run(b.texto, "c"))); break;
@@ -50,6 +59,7 @@
         case "p": out.push(para(CORPO + (b.recuo === false ? "" : '<w:ind w:firstLine="1134"/>') + '<w:jc w:val="both"/>', runs(b.r))); break;
         case "cit": out.push(para('<w:spacing w:after="240" w:line="264" w:lineRule="auto"/><w:ind w:left="2268"/><w:jc w:val="both"/>', runs(typeof b.texto === "string" ? [[b.texto, "i"]] : b.texto, 20))); break;
         case "tab": out.push(tabela(b)); break;
+        case "img": out.push(figura(b, ++figuras)); break;
         case "fecho": out.push(para('<w:keepNext/><w:spacing w:before="240" w:after="240"/><w:jc w:val="center"/>', runs(b.texto))); break;
         case "data": out.push(para('<w:keepNext/><w:spacing w:before="240" w:after="900"/>' + (b.centro ? '<w:jc w:val="center"/>' : ""), run(b.texto))); break;
         case "ass": {
@@ -73,6 +83,12 @@
     const doc = await z.file("word/document.xml").async("string");
     if (!doc.includes("{{BODY}}")) throw new Error("Modelo institucional inválido.");
     z.file("word/document.xml", doc.replace("{{BODY}}", corpo(blocos)));
+    const imgs = blocos.filter(b => b.t === "img");
+    if (imgs.length) {
+      let rels = await z.file("word/_rels/document.xml.rels").async("string"), ct = await z.file("[Content_Types].xml").async("string");
+      imgs.forEach((b, i) => { const ext = b.tipo === "jpeg" || b.tipo === "jpg" ? "jpeg" : "png"; z.file("word/media/figura" + (i + 1) + "." + ext, b.dados); rels = rels.replace("</Relationships>", '<Relationship Id="rIdFig' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/figura' + (i + 1) + "." + ext + '"/></Relationships>'); if (!new RegExp('Extension="' + ext + '"', "i").test(ct)) ct = ct.replace("<Default ", '<Default Extension="' + ext + '" ContentType="image/' + ext + '"/><Default '); });
+      z.file("word/_rels/document.xml.rels", rels); z.file("[Content_Types].xml", ct);
+    }
     const agora = new Date().toISOString().replace(/\.\d+Z$/, "Z");
     z.file("docProps/core.xml", (await z.file("docProps/core.xml").async("string")).split("{{DATA}}").join(agora));
     return z.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
