@@ -7,7 +7,7 @@
   const MESES = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
 
   /* ------------------------------------------------------------------ coordenadas */
-  const RE_DMS = /(\d{1,3})\s*[°º˚*]\s*(\d{1,2})\s*(?:['’′´`"”“º°]{1,2}|\s)\s*(\d{1,2}(?:[.,]\d{1,4})?)\s*(?:["”″“'’]{1,2})?\s*(?:de\s+)?(?:(?:latitude|longitude)\s+)?(Sul|Norte|Oeste|Leste|S|N|W|O|L|E)?(?![A-Za-zÀ-ú])/g;
+  const RE_DMS = /(\d{1,3})\s*[°º˚*]\s*(\d{1,2})\s*(?:['’′´`"”“º°]{1,2}|7(?=\s)|\s)\s*(\d{1,2}(?:[.,]\d{1,4})?)\s*(?:["”″“'’]{1,2})?\s*(?:de\s+)?(?:(?:latitude|longitude)\s+)?(Sul|Norte|Oeste|Leste|S|N|W|O|L|E)?(?![A-Za-zÀ-ú])/g;
   const HEM = h => { const s = sem(h || ""); if (/^(s|sul)$/.test(s)) return "S"; if (/^(n|norte)$/.test(s)) return "N"; if (/^(w|o|oeste)$/.test(s)) return "W"; if (/^(e|l|leste)$/.test(s)) return "E"; return ""; };
   function dmsNaLinha(txt) {
     const out = []; RE_DMS.lastIndex = 0; let m;
@@ -78,10 +78,11 @@
     ["outorga", "Lançamento outorgado ou licenciado", "#C9A227", /outorga|licen[cç]a de opera|\blo\b|portaria/],
     ["montante", "Montante", "#2A78D6", /montante/],
     ["jusante", "Jusante", "#7B3FB8", /jusante/],
+    ["extravasor", "Extravasor, vazamento ou transbordo", "#E07B24", /extravas|vazamento|transbord/],
+    ["elevatoria", "Estação elevatória", "#8D6E63", /elevatoria|\beee\b/],
     ["lancamento", "Lançamento do efluente", "#C0262D", /lancamento|efluente|emissario|descarga|despejo/],
     ["captacao", "Captação de água", "#13878F", /captacao|captação/],
-    ["extravasor", "Extravasor ou tubulação", "#E07B24", /extravas|tubulac|vazamento|transbord/],
-    ["ete", "Estação de tratamento ou elevatória", "#3D3D3D", /estacao de tratamento|\bete\b|\beee\b|elevatoria|lagoa|reator/],
+    ["ete", "Estação de tratamento", "#3D3D3D", /estacao de tratamento|\bete\b|lagoa|reator/],
     ["supressao", "Supressão, desmatamento ou queimada", "#2E7D32", /desmat|supress|queimad|incendio|app\b|reserva legal|vegeta/],
     ["outro", "Outro ponto", "#5E6B7A", /.^/]
   ];
@@ -96,7 +97,7 @@
   }
   function limpaRotulo(s) {
     return String(s || "").replace(/coordenadas?\s+geogr[áa]ficas?\s*:?/ig, "").replace(/\b(?:de\s+)?(?:latitude|longitude)\s+(?:sul|oeste|norte|leste)\b/ig, "").replace(/\bfonte:.*$/i, "")
-      .replace(/^[\s•▪◦·\-–—:;,.)(|]+|[\s\-–—:;,.(|]+$/g, "").replace(/^\d{1,4}\s+(?=[A-Za-zÀ-ú])/, "").replace(/\s{2,}/g, " ").trim();
+      .replace(/^[\s•▪◦·\-–—:;,.)(|]+|[\s\-–—:;,.(|]+$/g, "").replace(/^\d{1,4}\s+(?=[A-Za-zÀ-ú])/, "").replace(/^P\s?[O0]?[0-9Il]{1,2}\b\s*[:.]?/i, "").replace(/^[\s\-–—:;,.]+/, "").replace(/\s{2,}/g, " ").trim();
   }
   function rotuloDe(linhas, li, par) {
     const linha = linhas[li], meio = limpaRotulo(par.meio || "");
@@ -108,7 +109,11 @@
     for (let k = li - 1; k >= Math.max(0, li - 3); k--) { const t = limpaRotulo(linhas[k]); if (/[A-Za-zÀ-ú]{4,}/.test(t) && !/laudo pericial|coordenadoria|diretoria|ger[eê]ncia/i.test(t)) return t.slice(0, 140); }
     return "";
   }
-  function codigo(rotulo, linha) { const m = /\b(P\s?-?\d{1,3}|Ponto\s+\d{1,3}|PT\s?\d{1,3})\b/i.exec(rotulo + " " + linha); return m ? m[1].replace(/\s/g, "").toUpperCase() : ""; }
+  function codigo(rotulo, linha) {
+    const m = /\b(P\s?-?[O0]?[0-9Il]{1,2}|Ponto\s+\d{1,3}|PT\s?\d{1,3})\s*[:.\-–—]/i.exec(linha + " ") || /\b(Ponto\s+\d{1,3}|PT\s?\d{1,3})\b/i.exec(rotulo);
+    if (!m) return ""; let c = m[1].replace(/\s|-/g, "").toUpperCase(); if (/^P/.test(c)) { const d = c.slice(1).replace(/O/g, "0").replace(/[IL]/g, "1"); c = "P" + (d.length === 1 ? "0" + d : d.length > 2 ? d.slice(-2) : d); }
+    return /^P\d\d$|^PONTO|^PT/.test(c) ? c : "";
+  }
 
   /* todas as coordenadas de uma página (texto com quebras de linha). Os graus, minutos e segundos são pareados no
      texto inteiro, cada ocorrência uma única vez, para que tabelas com latitude, descrição e longitude em linhas
@@ -128,10 +133,11 @@
         else if (isLon(a.hem) && isLat(b.hem) && !quebra) { lat = b; lon = a; }
         if (!lat) { if (isLat(b.hem) && isLat(a.hem)) break; continue; }
         let presumido = !lat.hem || !lon.hem;
-        if (!lat.hem && !lon.hem && lat.v > 34 && lon.v <= 34) [lat, lon] = [lon, lat];
+        /* no Brasil a latitude não passa de 34 graus e a longitude fica acima disso: ordem invertida no documento ou no OCR */
+        if (lat.v > 34 && lon.v <= 34) { [lat, lon] = [lon, lat]; lat = Object.assign({}, lat, { hem: isLat(lat.hem) ? lat.hem : "" }); lon = Object.assign({}, lon, { hem: isLon(lon.hem) ? lon.hem : "" }); presumido = true; }
         if (lat.v > 90) break;
         usado.add(i); usado.add(j);
-        pares.push({ lat: lat.hem === "N" ? lat.v : -lat.v, lon: lon.hem === "E" ? lon.v : -lon.v, ini: a.ini, fim: b.fim, meio: entre, raw: todo.slice(a.ini, b.fim), formato: "GMS", presumido });
+        pares.push({ lat: lat.hem === "N" ? lat.v : -lat.v, lon: lon.hem === "E" && lon.v <= 34 ? lon.v : -lon.v, ini: a.ini, fim: b.fim, meio: entre, raw: todo.slice(a.ini, b.fim), formato: "GMS", presumido });
         break;
       }
     }
@@ -149,12 +155,12 @@
   const RE_LAUDO = /LAUDO\s+(?:PERICIAL\s+)?(?:COMPLEMENTAR\s+)?N\s*[º°o.]*\s*:?\s*(\d[\d.]{6,}-\d{2})/i;
   function docDaPagina(t) {
     /* só o cabeçalho identifica o documento; o número de laudo citado no corpo de outra peça não conta */
-    const s = String(t || "").replace(/^\s+/, "").slice(0, 900); let m;
-    if ((m = RE_LAUDO.exec(s))) return { tipo: "laudo", num: m[1].replace(/\s/g, ""), rot: (/complementar/i.test(m[0]) ? "Laudo complementar " : "Laudo ") + m[1] };
-    if ((m = /BOLETIM\s+(?:DE\s+AN[ÁA]LISES?\s+)?N?[º°o.]*\s*:?\s*([\w/.-]{3,})/i.exec(s))) return { tipo: "boletim", num: m[1], rot: "Boletim de análise " + m[1] };
-    if ((m = /AUTO\s+DE\s+INFRA[ÇC][ÃA]O\s+N?[º°o.]*\s*:?\s*([\w/.-]{3,})/i.exec(s))) return { tipo: "auto", num: m[1], rot: "Auto de infração " + m[1] };
-    if (/PARECER\s+T[ÉE]CNICO/i.test(s)) return { tipo: "parecer", num: "", rot: "Parecer técnico" };
-    if (/RELAT[ÓO]RIO\s+DE\s+INVESTIGA/i.test(s)) return { tipo: "relatorio", num: "", rot: "Relatório de investigação" };
+    const s = String(t || "").split("\n").map(l => l.trim()).filter(Boolean).slice(0, 16).join("\n"); let m;
+    if ((m = /^LAUDO\s+(?:PERICIAL\s+)?(?:COMPLEMENTAR\s+)?N\s*[º°o.]*\s*:?\s*(\d[\d.]{6,}-\d{2})/m.exec(s))) return { tipo: "laudo", num: m[1].replace(/\s/g, ""), rot: (/COMPLEMENTAR/.test(m[0]) ? "Laudo complementar " : "Laudo ") + m[1] };
+    if ((m = /^BOLETIM\s+(?:DE\s+AN[ÁA]LISES?\s+)?N?[º°o.]*\s*:?\s*([\w/.-]{3,})/m.exec(s))) return { tipo: "boletim", num: m[1], rot: "Boletim de análise " + m[1] };
+    if ((m = /^AUTO\s+DE\s+INFRA[ÇC][ÃA]O\s+N?[º°o.]*\s*:?\s*([\w/.-]{3,})/m.exec(s))) return { tipo: "auto", num: m[1], rot: "Auto de infração " + m[1] };
+    if (/^PARECER\s+T[ÉE]CNICO/m.test(s)) return { tipo: "parecer", num: "", rot: "Parecer técnico" };
+    if (/^RELAT[ÓO]RIO\s+DE\s+INVESTIGA/m.test(s)) return { tipo: "relatorio", num: "", rot: "Relatório de investigação" };
     return null;
   }
   const pjeNum = t => { const m = /Num\.\s*(\d{5,})\s*-\s*P[áa]g\.\s*(\d+)/i.exec(t || ""); return m ? { id: m[1], pag: +m[2] } : null; };

@@ -367,7 +367,7 @@
   }
 
   /* ------------------------------------------------------------------ exportações */
-  const nomeArq = s => (s || "trajeto").replace(/[\\/:*?"<>|]+/g, " ").trim();
+  const nomeArq = s => (s || "trajeto").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\\/:*?"<>|]+/g, " ").trim();
   /* download com o nome e a extensão exatos (o baixar do gerador de peças acrescenta .docx) */
   function baixarArquivo(blob, nome) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
   function baixarTexto(txt, nome, tipo) { baixarArquivo(new Blob([txt], { type: tipo }), nome); }

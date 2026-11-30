@@ -138,7 +138,7 @@
   function conferir() {
     const al = [], pts = E.pts.filter(p => p.incluir);
     pts.filter(p => p.fora).forEach(p => al.push({ forte: true, txt: "Coordenada a " + km(p.dCentro) + " da área do caso: \"" + (p.rotulo || catRot(p.cat)) + "\", no " + p.doc + " (pág. " + p.pags.join(", ") + "), " + coordTxt(p) + ". Se for a capa ou o local dos exames, o próprio documento indica outro lugar.", id: p.id }));
-    ["lancamento", "montante", "jusante", "ete", "captacao"].forEach(cat => {
+    ["lancamento", "montante", "jusante", "ete", "elevatoria", "captacao"].forEach(cat => {
       const cs = pts.filter(p => p.cat === cat && !p.fora), docsCat = [...new Set(cs.map(p => p.chave))]; if (docsCat.length < 2) return;
       let max = 0, par = null; for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) if (cs[i].chave !== cs[j].chave) { const d = dist(cs[i], cs[j]); if (d > max) { max = d; par = [cs[i], cs[j]]; } }
       if (max > 25) al.push({ txt: "O ponto de " + catRot(cat).toLowerCase() + " aparece em posições diferentes conforme o documento: até " + km(max) + " entre o " + par[0].doc + " (pág. " + par[0].pags[0] + ") e o " + par[1].doc + " (pág. " + par[1].pags[0] + ").", id: par[0].id });
@@ -179,7 +179,7 @@
     { k: "colif", rot: "Coliformes termotolerantes ou E. coli", un: "NMP/100 mL", rio: [null, 1000] },
     { k: "sdt", rot: "Sólidos dissolvidos totais", un: "mg/L", rio: [null, 500] }
   ];
-  const tipoAmostra = cat => cat === "lancamento" || cat === "outorga" || cat === "extravasor" || cat === "ete" ? "efluente" : "rio";
+  const tipoAmostra = cat => ["lancamento", "outorga", "extravasor", "ete", "elevatoria"].includes(cat) ? "efluente" : "rio";
   function parametrosIniciais() {
     E.params = [];
     E.docs.filter(d => d.tipo === "laudo").sort((a, b) => (a.t || 0) - (b.t || 0)).forEach(d => ["montante", "lancamento", "jusante"].forEach(cat => { if (pontosDoc(d.chave, cat).length) E.params.push({ doc: d.rot, t: d.t, prec: d.prec, cat, v: {} }); }));
@@ -211,7 +211,7 @@
   async function mostrar() {
     $("#resBloco").hidden = false; await leaflet();
     if (!MAPA) {
-      MAPA = L.map("mapa", { preferCanvas: false });
+      MAPA = L.map("mapa", { preferCanvas: false }).setView([-15.6, -56.1], 5);
       const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagem © Esri" }).addTo(MAPA);
       const ruas = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
       L.control.layers({ "Satélite": sat, "Mapa": ruas }, null, { position: "topright", collapsed: false }).addTo(MAPA); L.control.scale({ imperial: false }).addTo(MAPA);
@@ -245,7 +245,8 @@
   function enquadrar(lista) {
     const ps = lista.filter(p => p.incluir && ($("#mostrarFora").checked || !p.fora)); const base = ps.length ? ps : ativos();
     if (!base.length) { MAPA.setView([-15.6, -56.1], 5); return; }
-    MAPA.flyToBounds(L.latLngBounds(base.map(p => [p.lat, p.lon])).pad(base.length === 1 ? 0.002 : 0.35), { maxZoom: 17, duration: 1.1 });
+    const w = $("#mapa").clientWidth, cartao = CARTAO && !CARTAO.hidden && w > 700 ? Math.min(500, w * 0.42) : 0;
+    MAPA.flyToBounds(L.latLngBounds(base.map(p => [p.lat, p.lon])).pad(base.length === 1 ? 0.002 : 0.2), { maxZoom: 17, duration: 1.1, paddingTopLeft: [cartao + 20, 20], paddingBottomRight: [30, 30] });
   }
   function verPonto(id) { const p = E.pts.find(x => x.id === id); if (!p) return; if (p.fora && !$("#mostrarFora").checked) { $("#mostrarFora").checked = true; desenhar(); } MAPA.flyTo([p.lat, p.lon], p.fora ? 12 : 17, { duration: 1 }); setTimeout(() => { const m = MARCAS.get(id); if (m) m.openPopup(); }, 1150); $("#mapa").scrollIntoView({ behavior: "smooth", block: "center" }); }
 
@@ -267,7 +268,7 @@
     ativos().forEach(p => { const m = MARCAS.get(p.id); if (!m) return; const ja = todos || p.t == null || p.t <= e.t || lig.has(p.id); m.setOpacity(lig.has(p.id) ? 1 : ja ? 0.55 : 0); m.setIcon(icone(p, lig.has(p.id))); m.setZIndexOffset(lig.has(p.id) ? 1000 : 0); if (lig.has(p.id) && rot) m.openTooltip(); else m.closeTooltip(); });
     const foraLig = E.pts.filter(p => lig.has(p.id) && p.fora);
     CARTAO.hidden = false;
-    CARTAO.innerHTML = '<span class="n">' + (E.i + 1) + " de " + evs.length + '</span><div class="dt">' + esc(dBr(e.t, e.prec)) + "</div><div>" + esc(e.texto) + "</div>" + (e.fonte ? '<div class="fn">Fonte: ' + esc(e.fonte) + "</div>" : "") + (ant ? '<div class="fn">' + esc(intervalo(ant.t, e.t)) + " depois do evento anterior</div>" : "") + (e.pts.length ? '<div class="fn">' + e.pts.length + (e.pts.length === 1 ? " ponto ligado" : " pontos ligados") + " a este evento</div>" : "") + (foraLig.length ? '<div class="fn" style="color:#FF9C8F">Inclui ' + foraLig.length + " coordenada fora da área do caso (" + esc(foraLig.map(p => km(p.dCentro)).join(", ")) + ")</div>" : "");
+    CARTAO.innerHTML = '<span class="n">' + (E.i + 1) + " de " + evs.length + '</span><div class="dt">' + esc(dBr(e.t, e.prec)) + "</div><div>" + esc(e.texto) + "</div>" + (e.fonte ? '<div class="fn">Fonte: ' + esc(e.fonte) + "</div>" : "") + (ant ? '<div class="fn">' + esc(intervalo(ant.t, e.t)) + " depois do evento anterior</div>" : "") + (e.pts.length ? '<div class="fn">' + e.pts.length + (e.pts.length === 1 ? " ponto ligado" : " pontos ligados") + " a este evento</div>" : "") + (foraLig.length ? '<div class="fn" style="color:#FF9C8F">Inclui ' + foraLig.length + (foraLig.length === 1 ? " coordenada fora" : " coordenadas fora") + " da área do caso (" + esc(foraLig.map(p => km(p.dCentro)).join(", ")) + ")</div>" : "");
     if (!inicial || e.pts.length) enquadrar(E.pts.filter(p => lig.has(p.id) && !p.fora)); else enquadrar([]);
     const linha = $('#tabela tr[data-ev="' + e.id + '"]'); $$("#tabela tr[data-ev]").forEach(tr => { tr.style.background = tr === linha ? "var(--surface-2)" : ""; });
   }
@@ -344,7 +345,8 @@
   }
 
   /* ------------------------------------------------------------------ exportações */
-  const nomeArq = () => ($("#caso").value.trim() || "caso ambiental").replace(/[\\/:*?"<>|]+/g, " ").trim();
+  /* nome de arquivo sem acentos: alguns navegadores e sistemas trocam nomes acentuados por "download" */
+  const nomeArq = () => ($("#caso").value.trim() || "caso ambiental").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\\/:*?"<>|]+/g, " ").trim();
   function baixarArquivo(blob, nome) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
   $("#csv").onclick = () => {
     const l = ["id;rotulo;categoria;documento;data;latitude;longitude;coordenadas;formato;hemisferio_presumido;paginas;fora_da_area_km"];
