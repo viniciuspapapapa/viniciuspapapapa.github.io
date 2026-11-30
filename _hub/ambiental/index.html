@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mapa do crime ambiental · HUB TPC</title>
+<meta name="description" content="Crimes ambientais no mapa: leitura dos autos e do estudo de caso, extração das coordenadas dos laudos, da outorga e do inquérito, divergências entre documentos, cronologia reproduzida no mapa, parâmetros de qualidade da água frente às resoluções do CONAMA, relatório em Word, KML e vídeo.">
+<meta name="theme-color" content="#f5f1e8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/hub.css">
+<link rel="stylesheet" href="../vendor/leaflet/leaflet.css">
+<style>
+  .heroi { padding: 34px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .chips span { font-size: 13px; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-3); color: var(--ink-2); }
+  .bloco { padding: 18px; margin-bottom: 14px; }
+  .bloco > h2 { font-size: 22px; margin-bottom: 4px; }
+  .zona { display: grid; place-items: center; gap: 4px; text-align: center; border: 1.5px dashed var(--line-2); border-radius: var(--radius); padding: 22px 16px; cursor: pointer; background: var(--surface); }
+  .zona.sobre { border-color: var(--accent); background: var(--surface-2); }
+  .zonas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+  .arqs { font-size: 13.5px; color: var(--ink-2); margin-top: 6px; }
+  #mapa { height: 620px; border-radius: var(--radius-key) var(--radius-key) 0 0; border: 1px solid var(--line); z-index: 0; margin-top: 12px; }
+  @media (max-width: 720px) { #mapa { height: 460px; } }
+  .leaflet-container { font-family: var(--sans); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 10px; margin: 10px 0; }
+  .kpi { background: var(--surface-2); border-radius: var(--radius-key); padding: 10px 12px; }
+  .kpi small { display: block; color: var(--ink-3); font-size: 12.5px; } .kpi b { font-size: 18px; }
+  .aviso { border-left: 3px solid var(--warn); background: var(--warn-bg, var(--surface-2)); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 14px; margin: 8px 0; }
+  .aviso.forte { border-left-color: var(--bad); background: var(--bad-bg, var(--surface-2)); }
+  .aviso a { margin-left: 6px; }
+  .player { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius-key) var(--radius-key); padding: 10px 12px; background: var(--surface); }
+  .player .linha1 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .btn-play { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--ink); background: var(--ink); color: var(--surface); font-size: 18px; cursor: pointer; display: grid; place-items: center; }
+  .btn-passo { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .player input[type=range] { width: 100%; margin: 10px 0 2px; accent-color: var(--ink); }
+  .eixo { position: relative; height: 22px; margin-top: 4px; }
+  .eixo i { position: absolute; top: 4px; width: 3px; height: 14px; background: var(--line-2); border-radius: 2px; cursor: pointer; }
+  .eixo i.at { background: var(--accent); width: 5px; top: 1px; height: 20px; }
+  .eixo i.pts { background: var(--ink-2); }
+  .escala { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); }
+  .cartao-ev { background: rgba(18,18,18,.82); color: #fff; padding: 12px 14px; border-radius: 10px; max-width: min(460px, 70vw); font-size: 14px; line-height: 1.45; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+  .cartao-ev .dt { font: 600 20px var(--sans); color: #F5EF90; }
+  .cartao-ev .fn { color: rgba(255,255,255,.65); font-size: 12.5px; margin-top: 6px; }
+  .cartao-ev .n { float: right; color: rgba(255,255,255,.6); font-size: 12px; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.t th { text-align: left; color: var(--ink-3); font-weight: 500; border-bottom: 1px solid var(--ink); padding: 5px 6px; position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  table.t td { border-bottom: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+  table.t td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.t input[type=text], table.t select { width: 100%; min-width: 80px; font: inherit; padding: 3px 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  table.t input.num { width: 70px; min-width: 60px; text-align: right; }
+  table.t tr[data-ir] { cursor: pointer; } table.t tr[data-ir]:hover { background: var(--surface-2); }
+  td.ok { background: var(--ok-bg, #e7f4ea); } td.ruim { background: var(--bad-bg, #f9e1df); font-weight: 600; }
+  .rolagem { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-key); margin-top: 8px; }
+  .abas-t { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin-top: 18px; }
+  .abas-t button { border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--ink-2); border-bottom: 2px solid transparent; font: inherit; }
+  .abas-t button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .cat { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; margin-right: 12px; }
+  .cat i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+  .pino { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+  .pino.dest { width: 22px; height: 22px; box-shadow: 0 0 0 4px rgba(245,239,144,.9), 0 1px 4px rgba(0,0,0,.6); }
+  .rot-pino { background: rgba(255,255,255,.95); color: #222; font: 600 11.5px var(--sans); padding: 2px 6px; border-radius: 5px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <a class="marca" href="../" aria-label="HUB TPC, página inicial"><span class="marca-tpc">TPC</span><span class="marca-txt"><b>HUB</b> Criminal</span></a>
+    <nav class="migalha" aria-label="Você está em"><span>/</span><span>Mapa do crime ambiental</span></nav>
+    <div class="espaco"></div>
+    <button class="btn-icone" type="button" onclick="HUB.alternarTema()" aria-label="Alternar tema claro ou escuro" title="Tema"><span data-tema-icone>☾</span></button>
+  </div>
+</header>
+<div class="faixa"></div>
+
+<main class="wrap">
+  <section class="heroi">
+    <div class="sobretitulo">Ferramenta 30 · Direito penal ambiental</div>
+    <h1>Mapa do crime ambiental</h1>
+    <p class="lead">A partir da cópia do processo e, se houver, do estudo de caso: as coordenadas dos laudos, da outorga, da licença e do inquérito são extraídas e conferidas entre si, a cronologia do caso é reproduzida no mapa, evento por evento, e os parâmetros de qualidade da água são confrontados com as resoluções do CONAMA, para testar a materialidade, a autoria e a própria localização dos fatos.</p>
+    <div class="chips"><span>Lei 9.605/1998</span><span>Resolução CONAMA 357/2005</span><span>Resolução CONAMA 430/2011</span><span>CPP, arts. 158 a 184</span></div>
+  </section>
+
+  <section class="secao" style="padding-top:18px">
+    <div class="card bloco">
+      <h2>1. Autos e estudo</h2>
+      <div class="zonas">
+        <label class="zona" id="zonaAutos"><b>Cópia do processo, laudos e inquérito</b><span class="pequeno mudo">PDF, com texto ou digitalizado; um ou vários arquivos</span><input type="file" id="arqAutos" accept=".pdf" multiple hidden></label>
+        <label class="zona" id="zonaEstudo"><b>Estudo de caso (opcional)</b><span class="pequeno mudo">Word (.docx) com o quadro da cronologia (data, evento e fonte); também .txt</span><input type="file" id="arqEstudo" accept=".docx,.txt,.md" hidden></label>
+      </div>
+      <div class="arqs" id="listaArqs"></div>
+      <div class="grade g4" style="margin-top:12px">
+        <label class="campo">Processo ou caso<input type="text" id="caso" autocomplete="off"></label>
+        <label class="campo">Fuso UTM, se houver coordenadas UTM<select id="fuso"><option value="">Automático</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option></select></label>
+        <label class="check" style="align-self:end;font-size:14px"><input type="checkbox" id="usarOcr" checked> Ler as páginas digitalizadas por OCR</label>
+      </div>
+      <div class="linha-btns" style="margin-top:12px"><button type="button" class="btn" id="analisar" disabled>Analisar</button><button type="button" class="btn sec" id="cancelar" hidden>Cancelar</button><span class="pequeno" id="estado"></span></div>
+      <div id="barra" hidden style="height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:10px"><i style="display:block;height:100%;width:0;background:var(--ink-2)"></i></div>
+    </div>
+
+    <div class="card bloco" id="resBloco" hidden>
+      <div class="linha-btns" style="justify-content:space-between;margin:0"><h2 style="margin:0">2. Mapa e cronologia</h2>
+        <span class="linha-btns" style="margin:0"><button type="button" class="btn sec" id="relatorio">Relatório (Word)</button><button type="button" class="btn sec" id="kml" title="Abre no Google Earth com a linha do tempo">Google Earth (KML)</button><button type="button" class="btn sec" id="csv">Planilha (CSV)</button><button type="button" class="btn" id="videoBtn" aria-expanded="false">Vídeo (MP4)</button></span></div>
+      <div class="card" id="videoPainel" hidden style="padding:14px 16px;margin-top:12px;background:var(--surface-2)">
+        <h3 style="font-size:17px;margin:0 0 4px">Vídeo da cronologia</h3>
+        <p class="pequeno mudo" style="margin:0 0 10px">Um quadro por evento, com o mapa aproximado nos pontos ligados a cada fato, a data, a descrição, a fonte nos autos e a linha do tempo. Usa o mapa escolhido (ruas ou satélite) e os eventos e pontos marcados nas tabelas.</p>
+        <div class="grade g4">
+          <label class="campo">Tempo por evento<select id="vSeg"><option value="3">3 segundos</option><option value="4" selected>4 segundos</option><option value="6">6 segundos</option><option value="8">8 segundos</option></select></label>
+          <label class="campo">Resolução<select id="vRes"><option value="1280x720" selected>HD 1280 × 720</option><option value="1920x1080">Full HD 1920 × 1080</option></select></label>
+          <label class="check" style="align-self:end;font-size:14px"><input type="checkbox" id="vSoComPontos"> Só os eventos com pontos no mapa</label>
+        </div>
+        <div class="linha-btns" style="margin-top:10px"><button type="button" class="btn" id="vGerar">Gerar vídeo</button><button type="button" class="btn sec" id="vCancelar" hidden>Cancelar</button><span class="pequeno" id="vEstado"></span></div>
+        <div id="vBarra" hidden style="height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px"><i style="display:block;height:100%;width:0;background:var(--ink-2)"></i></div>
+        <canvas id="vPrevia" hidden style="width:100%;max-width:640px;margin-top:10px;border-radius:8px;border:1px solid var(--line)"></canvas>
+      </div>
+      <div id="kpis"></div>
+      <div id="alertas"></div>
+      <div class="linha-btns" style="margin-top:8px">
+        <label class="check" style="font-size:14px"><input type="checkbox" id="todosPontos"> Mostrar todos os pontos em todos os eventos</label>
+        <label class="check" style="font-size:14px"><input type="checkbox" id="mostrarRotulos" checked> Rótulos</label>
+        <label class="check" style="font-size:14px"><input type="checkbox" id="mostrarFora"> Incluir coordenadas fora da área do caso</label>
+      </div>
+      <div id="legenda" style="margin-top:6px"></div>
+      <div id="mapa" role="application" aria-label="Mapa dos pontos e da cronologia"></div>
+      <div class="player">
+        <div class="linha1">
+          <button type="button" class="btn-passo" id="ant" aria-label="Evento anterior">◀</button>
+          <button type="button" class="btn-play" id="play" aria-label="Reproduzir a cronologia">▶</button>
+          <button type="button" class="btn-passo" id="prox" aria-label="Próximo evento">▶</button>
+          <label class="campo" style="margin:0;min-width:140px">Ritmo<select id="ritmo"><option value="2500">2,5 s por evento</option><option value="4000" selected>4 s por evento</option><option value="7000">7 s por evento</option></select></label>
+          <button type="button" class="btn sec" id="visaoGeral">Visão geral</button>
+          <span class="pequeno mudo">Setas do teclado: evento anterior e seguinte · Espaço: reproduzir ou pausar</span>
+        </div>
+        <input type="range" id="evSlider" min="0" max="0" value="0" step="1" aria-label="Evento da cronologia">
+        <div class="eixo" id="eixo" title="Cada marca é um evento; as escuras têm pontos no mapa"></div>
+        <div class="escala"><span id="eIni"></span><span id="eFim"></span></div>
+      </div>
+      <div class="abas-t" role="tablist" id="abasT"></div>
+      <div id="tabela"></div>
+    </div>
+
+    <div class="card bloco">
+      <details class="cfg"><summary>Como funciona e como interpretar</summary>
+        <p class="pequeno" style="margin-top:10px">A ferramenta lê todas as páginas, aplica OCR às digitalizadas e procura coordenadas em graus, minutos e segundos (inclusive com os erros comuns do OCR), em graus decimais e em UTM. Cada coordenada recebe o rótulo do próprio documento (por exemplo, "montante do lançamento"), a categoria do ponto, o documento de origem (laudo, outorga, boletim), a data e a página, e pode ser corrigida ou excluída na aba Pontos.</p>
+        <p class="pequeno">A conferência aponta coordenadas fora da área do caso, como a capa de laudo que indica outro município, o mesmo ponto descrito em posições diferentes por documentos distintos, a distância entre o ponto de lançamento outorgado e o efetivamente periciado e a distância entre montante, lançamento e jusante em cada perícia, relevante para discutir a representatividade das amostras e a zona de mistura.</p>
+        <p class="pequeno">A cronologia vem do quadro do estudo de caso (data, evento e fonte) e das datas de exame encontradas nos laudos. Cada evento se liga aos pontos das páginas indicadas como fonte. Os limites de qualidade da água seguem a Resolução CONAMA 357/2005 (águas doces de classe 2, aplicável na falta de enquadramento, art. 42) e a Resolução CONAMA 430/2011 (art. 16, efluentes em geral, e art. 21, esgotos sanitários). Confira sempre os valores no laudo e o enquadramento do corpo hídrico.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="wrap"><b>TPC ADVOGADOS</b> · HUB. Mapas: OpenStreetMap e Esri (imagem de satélite). Os autos e o estudo são lidos somente neste navegador; nada é enviado a servidores.</div>
+</footer>
+<script src="../vendor/jszip/jszip.min.js"></script>
+<script src="../assets/hub.js"></script>
+<script src="../assets/peca.js"></script>
+<script src="../pdf/nucleo.js"></script>
+<script src="extrator.js"></script>
+<script src="app.js"></script>
+<script src="video.js"></script>
+</body>
+</html>
