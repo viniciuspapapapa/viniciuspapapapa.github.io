@@ -148,12 +148,15 @@ _hub/  (publicada cifrada em hub/)
     video.js                  Vídeo da movimentação: quadros desenhados em canvas (blocos do OpenStreetMap ou Esri,
                               trajeto, viaturas, relógio, situação e linha do tempo), MP4 H.264 pelo WebCodecs com o
                               mp4-muxer (vendor/mp4-muxer), ou gravação em tempo real pelo MediaRecorder como reserva
+    kit.js                    kit para a peça: quadros-chave (automáticos ou marcados na linha do tempo), hash SHA-256 e
+                              QR code em Word, pelo módulo compartilhado assets/kitpeca.js e o vendor qrcode-generator
   ambiental/
     extrator.js               Mapa do crime ambiental: coordenadas em graus, minutos e segundos (tolerante ao OCR), decimais
                               e UTM; rótulo, categoria, documento, data e página; cronologia do estudo de caso
     app.js                    leitura dos autos (pdf.js e OCR do núcleo de PDF), estudo .docx (mammoth), conferências entre
                               documentos, cronologia no mapa (Leaflet), qualidade da água (CONAMA 357 e 430), Word, KML, CSV
     video.js                  vídeo da cronologia em MP4 (WebCodecs e mp4-muxer)
+    kit.js                    kit para a peça: um quadro por evento (automático ou marcado), hash e QR code em Word
   rede/
     app.js                    Rede de empresas e sócios: índice cifrado da base de sócios da Receita (release
                               bases-socios, fluxo bases-socios.yml, lido pelo sherlock-tpc em /socios/parte), BrasilAPI,

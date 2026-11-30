@@ -103,6 +103,17 @@
         <div id="vBarra" hidden style="height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px"><i style="display:block;height:100%;width:0;background:var(--ink-2)"></i></div>
         <canvas id="vPrevia" hidden style="width:100%;max-width:640px;margin-top:10px;border-radius:8px;border:1px solid var(--line)"></canvas>
       </div>
+        <div id="kitBloco" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+          <h3 style="font-size:17px;margin:0 0 4px">Para a peça em PDF</h3>
+          <p class="pequeno mudo" style="margin:0 0 10px">O PDF juntado aos autos não reproduz vídeo. Gere um Word com a sequência de quadros-chave, legendados com data, hora e situação de cada viatura, o hash SHA-256 do arquivo, o QR code do link e um texto de metodologia pronto para a peça. O vídeo em si deve ser juntado como mídia própria.</p>
+          <div class="grade g4">
+            <label class="campo">Quadros-chave<select id="kModo"><option value="auto">Escolhidos automaticamente</option><option value="manual">Marcados por mim na linha do tempo</option></select></label>
+            <label class="campo" style="grid-column:span 2">Link do vídeo para o QR code (opcional)<input type="url" id="kLink" placeholder="https://… (acesso restrito, nos casos em segredo de justiça)"></label>
+            <label class="campo">Arquivo final do vídeo, para o hash (opcional)<input type="file" id="kArquivo" accept="video/*"></label>
+          </div>
+          <div id="kMarcas" class="pequeno" style="margin-top:8px"></div>
+          <div class="linha-btns" style="margin-top:10px"><button type="button" class="btn" id="kGerar">Gerar quadros, hash e QR code (Word)</button><button type="button" class="btn sec" id="kQr">Baixar só o QR code</button><span class="pequeno" id="kEstado"></span></div>
+        </div>
       <div id="veiculos" style="margin-top:8px"></div>
       <div class="grade g4" style="margin-top:10px">
         <label class="campo">De<input type="datetime-local" id="de" step="1"></label>
@@ -129,6 +140,7 @@
       <div class="player" id="player">
         <div class="linha1">
           <button type="button" class="btn-play" id="play" aria-label="Reproduzir">▶</button>
+          <button type="button" class="btn sec" id="kMarcar" title="Inclui este instante entre os quadros-chave da peça">Marcar quadro para a peça</button>
           <div class="relogio" id="relogio">--/--/---- --:--:--</div>
           <label class="campo" style="margin:0;min-width:120px">Velocidade<select id="ritmo"><option value="1">1× (tempo real)</option><option value="10">10×</option><option value="30">30×</option><option value="60" selected>60× (1 min/s)</option><option value="120">120×</option><option value="300">300× (5 min/s)</option><option value="900">900× (15 min/s)</option></select></label>
           <label class="check" style="font-size:14px"><input type="checkbox" id="seguir" checked> Seguir a viatura</label>
@@ -165,5 +177,7 @@
 <script src="../pdf/nucleo.js"></script>
 <script src="app.js"></script>
 <script src="video.js"></script>
+<script src="../assets/kitpeca.js"></script>
+<script src="kit.js"></script>
 </body>
 </html>
