@@ -132,6 +132,15 @@ _hub/  (publicada cifrada em hub/)
   imagens/
     app.js                    Análise de imagens: SHA-256/512, metadados EXIF/XMP/IPTC/GPS (exifr), indícios de edição, ELA,
                               comparação perceptual (pHash e dHash), pesquisa reversa guiada e relatório Word
+  whatsapp/                   Ferramenta 32, Organizador do WhatsApp
+    leitor.js                 Leitura do _chat.txt exportado (Android e iPhone; português, inglês e espanhol; 24 h ou
+                              AM/PM; dia/mês ou mês/dia), vínculo das mídias às mensagens, tipos e numeração dos documentos
+    transcricao.js            Transcrição local de áudios e vídeos com Whisper (Transformers.js, em Web Worker; modelo
+                              baixado do Hugging Face e guardado no cache do navegador)
+    app.js                    Abertura do .zip, leitura de PDF/DOCX/XLSX/VCF, OCR das fotos, quadro dos vídeos, cronologia
+    entregas.js               Word cronológico com miniaturas, ZIP por tipo com nomes padronizados, PDF único com as capas
+                              do Organizador (organizador/capa.js) e planilha índice
+    ia.js                     Análise opcional pelo Claude: resumo, cronologia dos fatos, classificação e pendências
   jurisprudencia/
     app.js                    Pesquisa de jurisprudência: base local cifrada (acervo Advocacia Aberta, gerada por
                               _ferramentas/bases/juris.mjs no fluxo bases-publicas.yml), motor da doutrina; citação e Word
