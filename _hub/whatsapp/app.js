@@ -91,6 +91,8 @@
       Z.itens = r.itens; Z.autores = r.autores; Z.nome = titulo || (r.autores.length ? "Conversa com " + r.autores.join(", ") : "Conversa do WhatsApp");
       for (const it of Z.itens) if (it.caminho) { const b = Z.fonte.zip ? Z.fonte.zip.file(it.caminho) : Z.fonte.arquivos.get(it.caminho); it.tamanho = b ? (b._data && b._data.uncompressedSize) || b.size || 0 : 0; it.estado = "pendente"; }
       $("#identificacao").value = Z.nome;
+      if (!$("#rodCliente").value) $("#rodCliente").value = Z.nome;
+      if (!$("#rodLocal").value) $("#rodLocal").value = "Belo Horizonte/MG, " + MESES[new Date().getMonth()] + " de " + new Date().getFullYear();
       $("#resultado").hidden = false; montarFiltros(); desenhar(); kpis(); docs();
       prog("Conversa lida: " + Z.itens.length.toLocaleString("pt-BR") + " itens. Lendo os documentos e as mídias…", 0.05);
       await processar();
@@ -221,8 +223,29 @@
     if (it.transcricao) h += '<div class="ext" data-abrir><b>Transcrição' + (it.duracao ? " (" + mmss(it.duracao) + ")" : "") + ": </b>" + esc(it.transcricao) + "</div>";
     else if (it.semFala) h += '<div class="ext"><b>Transcrição: </b>sem fala reconhecível.</div>';
     if (it.extraido) h += '<div class="ext" data-abrir><b>' + (it.tipo === "imagem" ? "Texto na imagem" : "Texto do documento") + (it.paginas ? " (" + it.paginas + (it.paginas === 1 ? " página" : " páginas") + (it.ocr ? ", por OCR" : "") + ")" : "") + ": </b>" + esc(it.extraido.slice(0, 6000)) + "</div>";
+    if (/^(imagem|figurinha|voz|audio|video)$/.test(it.tipo)) h += campoDrive(it);
     h += '<div class="acoes"><span class="pequeno mudo">' + esc(it.arquivo) + (it.tamanho ? " · " + tam(it.tamanho) : "") + "</span>" + '<button type="button" class="mini-btn" data-baixar="' + it.id + '">Baixar original</button>' + ((it.transcricao || it.extraido) && (it.transcricao || it.extraido).length > 500 ? '<button type="button" class="mini-btn" data-expandir>Ver tudo</button>' : "") + "</div>";
     return h;
+  }
+  const linkOk = u => /^https:\/\/\S+$/i.test(String(u || "").trim());
+  function campoDrive(it) {
+    const v = String(it.drive || "");
+    return '<label class="campo campo-drive' + (v ? (linkOk(v) ? " ok" : " invalido") : "") + '">Link do Google Drive do Doc. ' + String(it.doc).padStart(2, "0") + " (" + esc((ROT[it.tipo] || "arquivo").toLowerCase()) + ')<input type="url" inputmode="url" data-drive="' + it.id + '" value="' + esc(v) + '" placeholder="https://drive.google.com/file/d/…" autocomplete="off" spellcheck="false"></label>';
+  }
+  document.addEventListener("input", e => {
+    const el = e.target; if (!el.dataset || !el.dataset.drive) return;
+    const it = Z.itens.find(i => i.id === +el.dataset.drive); if (!it) return;
+    it.drive = el.value.trim();
+    document.querySelectorAll('[data-drive="' + it.id + '"]').forEach(x => { if (x !== el) x.value = el.value; const l = x.closest(".campo-drive"); if (l) { l.classList.toggle("ok", !!it.drive && linkOk(it.drive)); l.classList.toggle("invalido", !!it.drive && !linkOk(it.drive)); } });
+    contarLinks();
+  });
+  function contarLinks() { const m = Z.itens.filter(i => i.caminho && /^(imagem|figurinha|voz|audio|video)$/.test(i.tipo)), ok = m.filter(i => linkOk(i.drive)).length; const el = document.getElementById("contaLinks"); if (el) el.textContent = ok + " de " + m.length + " mídias com link do Google Drive."; }
+  function linksDrive() {
+    const m = Z.itens.filter(i => i.caminho && /^(imagem|figurinha|voz|audio|video)$/.test(i.tipo)), box = $("#linksDrive"); if (!box) return;
+    box.innerHTML = m.length ? '<p class="pequeno" id="contaLinks" style="margin:0 0 6px"></p><div class="rolagem" style="max-height:460px;overflow:auto"><table class="t"><thead><tr><th>Doc.</th><th>Envio</th><th>Tipo</th><th>Nome no ZIP</th><th style="min-width:300px">Link do Google Drive</th></tr></thead><tbody>' +
+      m.map(i => "<tr><td>" + String(i.doc).padStart(2, "0") + "</td><td>" + i.data + " " + i.hora + "</td><td>" + esc(ROT[i.tipo]) + '</td><td class="pequeno">' + esc(nomePadrao(i)) + "</td><td>" + campoDrive(i).replace('class="campo campo-drive', 'style="margin:0" class="campo campo-drive') + "</td></tr>").join("") + "</tbody></table></div>"
+      : '<p class="pequeno mudo">A conversa não tem fotos, áudios nem vídeos.</p>';
+    contarLinks();
   }
   function cartao(it) {
     const cl = Z.analise && Z.analise.porDoc[it.doc];
@@ -249,6 +272,7 @@
   }
   function atualizar(it) {
     const el = document.getElementById("it-" + it.id); if (!el) return;
+    if (el.contains(document.activeElement)) { el.addEventListener("focusout", () => setTimeout(() => atualizar(it), 0), { once: true }); return; }
     const novo = document.createElement("div"); novo.innerHTML = cartao(it); const n = novo.firstChild;
     el.replaceWith(n); preencherMidias(n);
   }
@@ -262,7 +286,8 @@
   document.addEventListener("keydown", e => { if (e.key === "Escape") { const l = document.querySelector(".lupa"); if (l) l.remove(); } });
 
   /* abas */
-  $("#abas").addEventListener("click", e => { const b = e.target.closest("[data-aba]"); if (!b) return; $$("#abas .aba").forEach(x => x.setAttribute("aria-selected", String(x === b))); $$(".painel").forEach(p => { p.hidden = p.id !== "p-" + b.dataset.aba; }); if (b.dataset.aba === "docs") docs(); if (b.dataset.aba === "entregas") avisoPendentes(); });
+  $("#abas").addEventListener("click", e => { const b = e.target.closest("[data-aba]"); if (!b) return; $$("#abas .aba").forEach(x => x.setAttribute("aria-selected", String(x === b))); $$(".painel").forEach(p => { p.hidden = p.id !== "p-" + b.dataset.aba; }); if (b.dataset.aba === "docs") docs(); if (b.dataset.aba === "entregas") { avisoPendentes(); linksDrive(); } });
+  $("#irPdf").onclick = () => { $('#abas [data-aba="entregas"]').click(); setTimeout(() => $("#p-entregas").scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
 
   function kpis() {
     const c = t => Z.itens.filter(i => i.tipo === t).length, sons = Z.itens.filter(i => /^(voz|audio)$/.test(i.tipo));

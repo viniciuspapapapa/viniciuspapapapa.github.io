@@ -66,6 +66,9 @@
   .entregas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 10px; }
   .entregas .card { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
   .entregas .card p { margin: 0; font-size: 14px; color: var(--ink-2); flex: 1; }
+  .campo-drive { margin-top: 8px; max-width: 640px; }
+  .campo-drive.ok { border-color: var(--ok); }
+  .campo-drive.invalido { border-color: var(--bad); }
   .analise h3 { font-size: 17px; margin: 16px 0 6px; }
   .analise p, .analise li { font-size: 14.5px; line-height: 1.6; }
   .aviso { border-left: 3px solid var(--warn); background: var(--warn-bg); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 14px; margin: 8px 0; }
@@ -117,7 +120,7 @@
       <div class="card bloco">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:end">
           <div><h2 id="titConversa" style="margin:0">Conversa</h2><p class="pequeno mudo" id="subConversa" style="margin:2px 0 0"></p></div>
-          <label class="campo" style="min-width:260px">Identificação nas entregas<input type="text" id="identificacao" placeholder="Ex.: Cliente Fulano, caso X"></label>
+          <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><label class="campo" style="min-width:260px">Identificação nas entregas<input type="text" id="identificacao" placeholder="Ex.: Cliente Fulano, caso X"></label><button type="button" class="btn" id="irPdf">PDF compilado</button></div>
         </div>
         <div class="kpis" id="kpis"></div>
         <div class="abas" role="tablist" id="abas">
@@ -161,10 +164,20 @@
 
         <div class="painel" id="p-entregas" role="tabpanel" hidden>
           <div class="aviso" id="avisoPend" hidden></div>
+          <h3 style="font-size:17px;margin:14px 0 4px">Rodapé das capas</h3>
+          <div class="grade g3">
+            <label class="campo">Cliente<input type="text" id="rodCliente" placeholder="Nome do cliente"></label>
+            <label class="campo">Peça e número do feito<input type="text" id="rodPeca" placeholder="Ex.: Resposta à Acusação · Autos nº ..."></label>
+            <label class="campo">Cidade/UF, mês de ano<input type="text" id="rodLocal"></label>
+          </div>
+          <h3 style="font-size:17px;margin:18px 0 4px">Links do Google Drive das mídias</h3>
+          <p class="pequeno mudo" style="margin:0 0 8px">O PDF não reproduz áudio nem vídeo: deposite os arquivos originais no Google Drive (as pastas Áudios, Vídeos e Fotos do ZIP organizado já vêm com o número de cada documento no nome) e cole aqui o link de compartilhamento de cada um. O link sai na capa do documento, clicável e com QR code; o que ficar em branco vira um campo preenchível no próprio PDF.</p>
+          <div id="linksDrive"></div>
           <div class="entregas">
+            <div class="card" style="box-shadow:0 0 0 1.5px var(--accent),var(--shadow)"><h3>PDF compilado</h3><p>Índice clicável e a conversa em ordem cronológica, com cada documento, foto, áudio e vídeo inserido no ponto em que foi enviado, sob a capa institucional numerada, com transcrições, textos extraídos e o link do Google Drive das mídias.</p><button type="button" class="btn" data-entrega="pdf">Gerar o PDF compilado</button></div>
             <div class="card"><h3>Relatório Word</h3><p>Cronologia completa no padrão TPC: cada mensagem e documento por data e hora, com as transcrições, os textos extraídos, as miniaturas das fotos e, se houver, a análise do Claude.</p><button type="button" class="btn" data-entrega="word">Gerar o Word</button></div>
             <div class="card"><h3>ZIP organizado</h3><p>Pastas por tipo (áudios, fotos, vídeos, documentos), arquivos renomeados com data, hora, tipo e autor, transcrições em texto ao lado de cada áudio, a conversa organizada e o índice.</p><button type="button" class="btn" data-entrega="zip">Gerar o ZIP</button></div>
-            <div class="card"><h3>PDF único</h3><p>A conversa em ordem cronológica e, depois, cada documento, foto, áudio e vídeo com a capa institucional numerada, as transcrições e os textos anexados.</p><button type="button" class="btn" data-entrega="pdf">Gerar o PDF</button></div>
+
             <div class="card"><h3>Planilha índice</h3><p>Uma linha por item: número do documento, data, hora, autor, tipo, arquivo, duração, legenda, texto extraído ou transcrição e classificação.</p><button type="button" class="btn" data-entrega="xlsx">Gerar a planilha</button></div>
           </div>
           <p class="estado" id="entEstado"></p>
@@ -190,6 +203,7 @@
 <script src="../pdf/nucleo.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
 <script src="../organizador/capa.js"></script>
+<script src="../assets/kitpeca.js"></script>
 <script src="leitor.js"></script>
 <script src="transcricao.js"></script>
 <script src="app.js"></script>
