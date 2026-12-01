@@ -3,5 +3,5 @@
   "algoritmo": "PBKDF2-SHA256/AES-256-GCM",
   "iteracoes": 600000,
   "sal": "rKZ/KNsASj4sT8/Xx/z41w==",
-  "verificador": "Vs2OWzGeiv7aefMuylqFehG86Tv/tg2v2IW9J+oMJ9wdQh2ZzPfD+spuX5k="
+  "verificador": "FlQF8zSiJ48XLvNMhJSijPrAEMClAMVkLMnxQCI5sJ1b0yTDC3FirMf5eWw="
 }
