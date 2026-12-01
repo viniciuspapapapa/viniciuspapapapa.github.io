@@ -126,6 +126,39 @@ function diaSemana(iso){
   const d=new Date(iso+'T12:00:00');
   return ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d.getDay()];
 }
+/* Dias úteis do período: segunda a sexta, sem os feriados nacionais (Lei 662/1949, Lei 6.802/1980, Lei 14.759/2023
+   e a Sexta-feira Santa); Carnaval, Quarta-feira de Cinzas, Corpus Christi e o recesso forense (20/12 a 06/01) continuam
+   na lista, marcados, porque o escritório pode ter expediente nesses dias. */
+const FERIADOS_NAC={'01-01':'Confraternização Universal','04-21':'Tiradentes','05-01':'Dia do Trabalho','09-07':'Independência do Brasil',
+  '10-12':'Nossa Senhora Aparecida','11-02':'Finados','11-15':'Proclamação da República','11-20':'Dia Nacional de Zumbi e da Consciência Negra','12-25':'Natal'};
+function pascoaUTC(y){ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1; return Date.UTC(y,mes-1,dia); }
+const _calCache={};
+function calendarioAno(y){
+  if(_calCache[y]) return _calCache[y];
+  const iso=t=>new Date(t).toISOString().slice(0,10), P=pascoaUTC(y), D=864e5, fer={}, fac={};
+  Object.entries(FERIADOS_NAC).forEach(([md,n])=>fer[y+'-'+md]=n);
+  fer[iso(P-2*D)]='Sexta-feira Santa';
+  fac[iso(P-48*D)]='Carnaval'; fac[iso(P-47*D)]='Carnaval'; fac[iso(P-46*D)]='Quarta-feira de Cinzas'; fac[iso(P+60*D)]='Corpus Christi';
+  return (_calCache[y]={fer,fac});
+}
+function diaSemanaLongo(iso){ const d=diaSemana(iso); return /^(Sábado|Domingo)$/.test(d)? d : d+'-feira'; }
+/* lista dos dias úteis entre ini e fim (inclusive), com a observação de ponto facultativo ou recesso */
+function diasUteisEntre(ini,fim){
+  const out=[]; if(!ini||!fim) return out;
+  for(let t=Date.parse(ini+'T00:00:00Z'), f=Date.parse(fim+'T00:00:00Z'); t<=f; t+=864e5){
+    const d=new Date(t), w=d.getUTCDay(); if(w===0||w===6) continue;
+    const iso=d.toISOString().slice(0,10), cal=calendarioAno(d.getUTCFullYear());
+    if(cal.fer[iso]) continue;
+    const md=iso.slice(5), rec=md>='12-20'||md<='01-06';
+    out.push({data:iso, obs: cal.fac[iso] ? cal.fac[iso]+' (ponto facultativo)' : (rec ? 'Recesso forense' : '')});
+  }
+  return out;
+}
+const dataCurta=iso=>iso.split('-').reverse().join('/');
+function listaDiasTexto(lista,max){
+  const L=lista.slice(0,max||lista.length).map(d=>`${dataCurta(d.data)} (${diaSemanaLongo(d.data).toLowerCase()}${d.obs?', '+d.obs.replace(/^Recesso/,'recesso'):''})`);
+  return L.join('; ')+(max&&lista.length>max?`; e mais ${lista.length-max}`:'');
+}
 function isoWeekKey(iso){
   const d=new Date(iso+'T12:00:00');
   const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
@@ -392,6 +425,14 @@ function analyzeAll(records){
     result[a].label=a;
     result[a].records=porAdv[a];
   });
+  // dias úteis sem nenhum lançamento, no período do primeiro ao último lançamento da equipe
+  const datas=records.map(r=>r.data).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort();
+  const uteis=diasUteisEntre(datas[0],datas[datas.length-1]);
+  result.__uteis__={ini:datas[0]||'',fim:datas[datas.length-1]||'',n:uteis.length};
+  ['__equipe__',...advs].forEach(k=>{
+    const com=new Set(result[k].records.map(r=>r.data));
+    result[k].diasSemLanc=uteis.filter(d=>!com.has(d.data));
+  });
   // médias da equipe (entre advogados) p/ comparação
   const med={tasksDia:0,pctCurta:0,pctInterno:0,pctDup:0,pctDescRuim:0};
   advs.forEach(a=>{ med.tasksDia+=result[a].tasksDia; med.pctCurta+=result[a].diag.pctCurta;
@@ -409,6 +450,8 @@ function analyzeAll(records){
 function gerarInsights(key, s, med){
   if(key==='__equipe__') return null;
   const L=[];
+  if((s.diasSemLanc||[]).length)
+    L.push({sev:'warn',b:'Dias sem lançamento',t:`<b>${s.diasSemLanc.length}</b> dia(s) útil(eis) sem nenhuma hora lançada: ${listaDiasTexto(s.diasSemLanc,8)}.`});
   if(s.pctInterno > CFG.internoAltoPct)
     L.push({sev:'warn',b:'Rentabilidade',t:`<b>${fmtPct(s.pctInterno)}</b> do tempo é interno (escritório, não faturável) — acima do limite de ${CFG.internoAltoPct}%. São <b>${fmtH(s.internoMin)}</b> que não geram receita direta.`});
   if(s.diag.pctCurta > med.pctCurta && s.diag.pctCurta>15)
@@ -781,7 +824,35 @@ function jornadaSection(s){
       <div class="grid" style="margin-top:14px">
         <div class="panel"><h3>Dias abaixo de 6h (${s.diasBaixos.length})</h3>${tabela(s.diasBaixos,'Nenhum dia abaixo de 6h.')}</div>
         <div class="panel"><h3>Dias acima de 8h (${s.diasAltos.length})</h3>${tabela(s.diasAltos,'Nenhum dia acima de 8h.')}</div>
-      </div>`;
+      </div>
+      ${diasSemLancPanel(s)}`;
+}
+
+/* Dias úteis sem nenhum lançamento de horas, com o dia da semana */
+function diasSemLancPanel(s){
+  const U=ANALISE.__uteis__||{}, L=s.diasSemLanc||[], eq=atual==='__equipe__';
+  const periodo=U.ini?`${dataCurta(U.ini)} a ${dataCurta(U.fim)}`:'—';
+  const linhas=lista=>lista.map(d=>`<tr><td>${dataCurta(d.data)}</td><td><b>${diaSemanaLongo(d.data)}</b></td><td>${d.obs?`<span class="pill pill-int">${d.obs}</span>`:''}</td></tr>`).join('');
+  const tabelaDias=(lista,vazio)=> lista.length
+    ? `<div class="tablewrap" style="border:none;max-height:260px;overflow-y:auto"><table>
+        <thead><tr><th>Data</th><th>Dia da semana</th><th>Observação</th></tr></thead><tbody>${linhas(lista)}</tbody></table></div>`
+    : `<div class="empty-state" style="padding:20px">${vazio}</div>`;
+  // distribuição pelos dias da semana
+  const ord=['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira'];
+  const cont=Object.fromEntries(ord.map(d=>[d,0])); L.forEach(d=>cont[diaSemanaLongo(d.data)]++);
+  const resumo=L.length?`<div class="legend-note" style="margin:0 0 8px">${ord.filter(d=>cont[d]).map(d=>`${d}: <b>${cont[d]}</b>`).join(' · ')}</div>`:'';
+  let html=`<div class="grid" style="margin-top:14px">
+    <div class="panel" style="grid-column:1 / -1"><h3>Dias úteis sem nenhum lançamento (${L.length} de ${U.n||0})</h3>
+      <div class="legend-note" style="margin:0 0 8px">Período de ${periodo}, do primeiro ao último lançamento da equipe; segunda a sexta-feira, sem os feriados nacionais. ${eq?'Na visão da equipe, dias em que <b>nenhum</b> advogado lançou horas.':'Dias em que o advogado não lançou nenhuma hora.'}</div>
+      ${resumo}${tabelaDias(L,eq?'Em todos os dias úteis do período houve lançamento de algum advogado.':'Houve lançamento em todos os dias úteis do período.')}</div>`;
+  if(eq){
+    const advs=ANALISE.__advs__.map(a=>({a,L:ANALISE[a].diasSemLanc||[]}));
+    html+=`<div class="panel" style="grid-column:1 / -1"><h3>Dias úteis sem lançamento, por advogado</h3>
+      <div class="tablewrap" style="border:none;max-height:340px;overflow-y:auto"><table>
+        <thead><tr><th>Advogado</th><th class="num">Dias</th><th>Datas e dias da semana</th></tr></thead>
+        <tbody>${advs.map(x=>`<tr><td>${primeiroNome(x.a)}</td><td class="num">${x.L.length}</td><td>${x.L.length?listaDiasTexto(x.L):'<span class="muted">lançou em todos os dias úteis</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }
+  return html+`</div>`;
 }
 
 /* Tarefas mais longas (> 1h30 num único lançamento) */
@@ -1420,6 +1491,14 @@ function analiseCritica(key){
 
   // fallbacks para não deixar bloco vazio
   if(!F.length) F.push(`Sem destaques positivos marcantes neste período — foco nas melhorias ao lado.`);
+  // --- dias úteis sem nenhum lançamento ---
+  const semL=s.diasSemLanc||[];
+  if(semL.length){
+    M.push(`<b>Dias úteis sem nenhum lançamento:</b> ${semL.length} dia(s) no período: ${listaDiasTexto(semL)}.`);
+    S.push(`Conferir com ${nome} se houve ausência justificada (férias, licença, compensação) nos dias sem lançamento; se houve trabalho, lançar as horas no próprio dia evita perda de faturamento e apontamentos retroativos em bloco.`);
+  } else if((ANALISE.__uteis__||{}).n){
+    F.push(`<b>Assiduidade no apontamento:</b> houve lançamento em todos os ${ANALISE.__uteis__.n} dias úteis do período.`);
+  }
   if(!M.length) M.push(`Nenhum desvio relevante identificado. Indicadores dentro dos parâmetros da equipe.`);
   if(!S.length) S.push(`Manter a rotina atual de apontamento; sem ajustes estruturais necessários neste período.`);
   if(!R.length) R.push(`Rentabilidade equilibrada: ${fmtPct(s.pctExterno)} de horas faturáveis${RATE?` (~<b>${fmtRS(s.externoMin/60*RATE)}</b> no período)`:''}. Preserve o índice e o mix de clientes.`);
