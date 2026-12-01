@@ -25,6 +25,9 @@ _hub/  (publicada cifrada em hub/)
   login/index.html            Página de login (pública)
   assets/hub.css, hub.js      Sistema visual 3.0 (grafite, pedra e laranja TPC), tema claro/escuro, utilidades,
                               movimento dos painéis, padrão dos gráficos e busca rápida Ctrl+K
+  assets/limites-tribunais.js Limites de tamanho de arquivo do peticionamento eletrônico (STF, STJ, PJe-JT, TRFs e TJs,
+                              consulta de 01/12/2026, com fonte e alerta "conferir") e divisor de PDF que mede cada parte;
+                              usado no Dividir PDF (Ferramentas de PDF) e no Organizador de documentos
   assets/movimento.css        Camada de movimento e acabamento, carregada depois do estilo de cada página
   assets/tpc-cabecalho.png    Timbrado usado nos documentos Word; tpc-barra.png, barra amarela do rodapé
   dados/

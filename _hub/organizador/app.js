@@ -13,6 +13,27 @@ const gravar = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.r
 
 const E = { modo: "montagem", docs: [], seq: 0, recapa: null, saida: null, recursos: null };
 
+/* ------------------------------------------------------------------ limite do tribunal para o protocolo */
+const LT = window.LIMITES_TRIBUNAIS;
+if (LT) {
+  $("#limiteTrib").insertAdjacentHTML("beforeend", LT.opcoesHtml(esc) + '<option value="outro">Outro limite (informar em MB)</option>');
+  const salvo = ler("org_limite_trib"); if (salvo && (salvo === "outro" || LT.porId(salvo))) $("#limiteTrib").value = salvo;
+  const salvoMb = ler("org_limite_mb"); if (salvoMb) $("#mbOrg").value = salvoMb;
+}
+function infoLimite() {
+  const v = $("#limiteTrib").value, t = LT && LT.porId(v);
+  $("#campoMbOrg").hidden = v !== "outro";
+  $("#limiteInfo").textContent = t ? LT.descricao(t) + " Cada parte começa numa capa sempre que o documento couber inteiro." : v === "outro" ? "O PDF será dividido em partes de até o limite informado, cada parte começando numa capa sempre que o documento couber inteiro." : "";
+}
+function limiteBytes() {
+  const v = $("#limiteTrib").value; if (!v || !LT) return 0;
+  if (v === "outro") { const mb = +$("#mbOrg").value; return mb > 0 ? LT.alvoBytes(mb) : 0; }
+  const t = LT.porId(v); return t ? LT.alvoBytes(t.mb) : 0;
+}
+$("#limiteTrib").addEventListener("change", () => { gravar("org_limite_trib", $("#limiteTrib").value); infoLimite(); });
+$("#mbOrg").addEventListener("change", () => gravar("org_limite_mb", $("#mbOrg").value));
+infoLimite();
+
 /* ------------------------------------------------------------------ utilidades */
 const nomeLimpo = n => n.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
 const ePdf = (nome, tipo) => /\.pdf$/i.test(nome) || tipo === "application/pdf";
@@ -351,9 +372,10 @@ $("#gerar").onclick = async () => {
   try {
     const r = E.modo === "montagem" ? await montar() : await recapar();
     progresso("Conferindo as capas…", 0.96);
-    const blob = new Blob([r.bytes], { type: "application/pdf" }); E.saida = blob;
+    const blob = new Blob([r.bytes], { type: "application/pdf" }); E.saida = blob; E.partes = null;
     const d = await abrirPdf(r.bytes);
     $("#resumo").textContent = d.numPages + " páginas, " + (blob.size / 1048576).toFixed(1) + " MB. " + r.docs.join("; ") + "." + (r.verificado ? " Verificação concluída: " + r.verificado + " páginas, com as páginas de conteúdo preservadas." : "");
+    await dividirSaida(r, d.numPages);
     $("#avisosFinais").innerHTML = r.avisos.map(a => '<div class="aviso">' + esc(a) + "</div>").join("");
     const cont = $("#contato"); cont.replaceChildren();
     for (const n of r.capas) cont.appendChild(await renderPg(d, n, 260));
@@ -362,8 +384,42 @@ $("#gerar").onclick = async () => {
   } catch (e) { console.error(e); progresso(e.message || String(e)); }
   finally { $("#gerar").disabled = false; }
 };
-$("#baixar").onclick = () => { if (E.saida) baixar(E.saida, (($("#nomeSaida").value.trim() || (E.modo === "recapa" && E.recapa ? nomeLimpo(E.recapa.nome) + "_capas_TPC" : "Anexos")).replace(/[\\/:*?"<>|]+/g, "_")) + ".pdf"); };
-$("#limpar").onclick = () => { E.docs = []; E.recapa = null; E.saida = null; renderDocs(); $("#paginas").replaceChildren(); $("#capas").replaceChildren(); $("#resultado").hidden = true; $("#progGeracao").hidden = true; $("#avisoArquivos").innerHTML = ""; $("#statusRecapa").textContent = ""; };
+const nomeBase = () => ($("#nomeSaida").value.trim() || (E.modo === "recapa" && E.recapa ? nomeLimpo(E.recapa.nome) + "_capas_TPC" : "Anexos")).replace(/[\\/:*?"<>|]+/g, "_");
+/* divisão do PDF montado em partes de até o limite do tribunal, mantendo cada documento inteiro quando couber */
+async function dividirSaida(r, n) {
+  const lim = limiteBytes(), box = $("#partes"); box.innerHTML = "";
+  $("#baixar").textContent = "Baixar o PDF";
+  if (!lim || !LT) return;
+  const mb = b => (b / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " MB";
+  const v = $("#limiteTrib").value, t = LT.porId(v), nomeLim = t ? t.nome + (t.sistema ? " (" + t.sistema + ")" : "") : "limite informado";
+  if (r.bytes.length <= lim) { box.innerHTML = '<p class="pequeno" style="margin:10px 0 0">O PDF inteiro (' + mb(r.bytes.length) + ") cabe no limite de " + esc(nomeLim) + " e não precisou ser dividido.</p>"; return; }
+  progresso("Dividindo para o protocolo…", 0.97);
+  const src = await window.PDFLib.PDFDocument.load(r.bytes, { ignoreEncryption: true });
+  const capas = (r.capas || []).slice().sort((a, b) => a - b);
+  const res = await LT.dividir(window.PDFLib, src, lim, { blocos: LT.blocosDeCapas(capas, n), titulo: nomeBase().replace(/_/g, " "), prog: (m, f) => progresso(m, 0.97 + 0.03 * (f || 0)) });
+  const tot = res.partes.length, base = nomeBase();
+  E.partes = res.partes.map((p, k) => {
+    const docsAqui = capas.map((c, i) => [c, i + 1]).filter(([c]) => c >= p.ini + 1 && c <= p.fim).map(([, i]) => i);
+    const anterior = capas.filter(c => c < p.ini + 1).length;
+    const cont = !capas.includes(p.ini + 1) && anterior ? anterior : 0;
+    return { nome: base + "_parte" + String(k + 1).padStart(2, "0") + "_de" + String(tot).padStart(2, "0") + ".pdf", blob: new Blob([p.bytes], { type: "application/pdf" }), ini: p.ini + 1, fim: p.fim, tam: p.bytes.length, docs: docsAqui, cont };
+  });
+  const descDocs = x => [x.cont ? "continuação do Doc. " + x.cont : "", x.docs.length ? (x.docs.length === 1 ? "Doc. " + x.docs[0] : "Docs. " + x.docs[0] + " a " + x.docs[x.docs.length - 1]) : ""].filter(Boolean).join(" e ") || "sem capa";
+  box.innerHTML = '<h3 style="font-family:var(--sans);font-size:15px;font-weight:600;margin:16px 0 4px">Dividido em ' + tot + " partes para " + esc(nomeLim) + "</h3>" +
+    '<p class="pequeno mudo" style="margin:0 0 8px">Cada parte tem até ' + mb(lim) + " (folga de 3% para a assinatura digital) e começa numa capa sempre que o documento coube inteiro. Protocole as partes na ordem." + (res.grandes.length ? " Atenção: " + (res.grandes.length === 1 ? "a página " + res.grandes[0] + " sozinha passa" : "as páginas " + res.grandes.join(", ") + " sozinhas passam") + " do limite; comprima o PDF antes de protocolar." : "") + "</p>" +
+    '<table class="tabela-partes" style="width:100%;border-collapse:collapse;font-size:14px"><tbody>' + E.partes.map((x, k) => '<tr style="border-bottom:1px solid var(--line)"><td style="padding:6px 4px"><b>Parte ' + (k + 1) + "</b></td><td>págs. " + x.ini + " a " + x.fim + "</td><td>" + esc(descDocs(x)) + "</td><td>" + mb(x.tam) + '</td><td style="text-align:right"><button type="button" class="btn sec peq" data-parte="' + k + '">Baixar</button></td></tr>').join("") + "</tbody></table>";
+  $("#baixar").textContent = "Baixar as " + tot + " partes (ZIP)";
+}
+$("#partes").addEventListener("click", e => { const b = e.target.closest("[data-parte]"); if (!b || !E.partes) return; const x = E.partes[+b.dataset.parte]; baixar(x.blob, x.nome); });
+$("#baixar").onclick = async () => {
+  if (E.partes && E.partes.length > 1) {
+    if (!window.JSZip) { E.partes.forEach((x, k) => setTimeout(() => baixar(x.blob, x.nome), k * 700)); return; }
+    const z = new window.JSZip(); E.partes.forEach(x => z.file(x.nome, x.blob, { compression: "STORE" }));
+    baixar(await z.generateAsync({ type: "blob" }), nomeBase() + "_partes.zip"); return;
+  }
+  if (E.saida) baixar(E.saida, nomeBase() + ".pdf");
+};
+$("#limpar").onclick = () => { E.docs = []; E.recapa = null; E.saida = null; E.partes = null; $("#partes").innerHTML = ""; renderDocs(); $("#paginas").replaceChildren(); $("#capas").replaceChildren(); $("#resultado").hidden = true; $("#progGeracao").hidden = true; $("#avisoArquivos").innerHTML = ""; $("#statusRecapa").textContent = ""; };
 ["#rCliente", "#rPeca", "#rCidade", "#rMes"].forEach(s => $(s).addEventListener("input", () => { $("#rodapePrevia").textContent = rodape(); }));
 $("#rMes").value = mesAtual(); $("#rodapePrevia").textContent = rodape();
 window.ORG_ESTADO = E; /* usado nos testes automatizados */
