@@ -134,8 +134,10 @@ _hub/  (publicada cifrada em hub/)
                               comparação perceptual (pHash e dHash), pesquisa reversa guiada e relatório Word
   jurisprudencia/
     app.js                    Pesquisa de jurisprudência: base local cifrada (acervo Advocacia Aberta, gerada por
-                              _ferramentas/bases/juris.mjs no fluxo bases-publicas.yml), motor da doutrina e busca ao vivo
-                              pelo sherlock-tpc em /juris/busca (método Garimpo-Jurídico); citação e Word
+                              _ferramentas/bases/juris.mjs no fluxo bases-publicas.yml), motor da doutrina; citação e Word
+    agente.js                 Busca ao vivo por agente Claude (chave no navegador): pesquisa e leitura na web restritas aos
+                              domínios .jus.br dos tribunais marcados; links não oficiais descartados e ementa conferida
+                              no texto da página lida (a fonte anterior, JurisprudênciaIA, passou a exigir login)
   sigilo/
     app.js                    Quebra de sigilo bancário: SIMBA e extratos, mapeamento de colunas, fluxo, contrapartes,
                               espécie, fracionamento, passagem rápida, renda declarada, Excel e Word
