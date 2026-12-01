@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Central de publicações · HUB TPC</title>
+<meta name="description" content="Captura das intimações e comunicações processuais no Diário de Justiça Eletrônico Nacional pelas OABs dos advogados e pelos nomes dos clientes, vinculação às pastas da carteira, prazo estimado, triagem, resumo diário por advogado e teste em paralelo com o serviço de publicações atual.">
+<meta name="theme-color" content="#f5f1e8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/hub.css">
+<style>
+  .heroi { padding: 34px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .chips span { font-size: 13px; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-3); color: var(--ink-2); }
+  .bloco { padding: 18px; margin-bottom: 14px; }
+  .bloco > h2 { font-size: 22px; margin-bottom: 4px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 10px; margin: 10px 0; }
+  .kpi { background: var(--surface-2); border-radius: var(--radius-key); padding: 10px 12px; cursor: default; }
+  .kpi small { display: block; color: var(--ink-3); font-size: 12.5px; } .kpi b { font-size: 20px; }
+  .kpi.alerta { box-shadow: inset 3px 0 0 var(--accent); }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.t th { text-align: left; color: var(--ink-3); font-weight: 500; border-bottom: 1px solid var(--ink); padding: 5px 6px; }
+  table.t td { border-bottom: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+  table.t input[type=text], table.t input[type=email] { width: 100%; min-width: 70px; font: inherit; padding: 3px 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 12px 0 8px; }
+  .filtros .campo { margin: 0; min-width: 150px; }
+  .pub { border: 1px solid var(--line); border-radius: var(--radius-key); padding: 12px 14px; margin-bottom: 10px; background: var(--surface); }
+  .pub.nova { box-shadow: inset 3px 0 0 var(--accent); }
+  .pub.tratada { opacity: .62; }
+  .pub .cab { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; }
+  .pub .proc { font: 500 14.5px var(--mono); }
+  .pub .meta { font-size: 13px; color: var(--ink-3); margin-top: 3px; }
+  .pub .texto { font-size: 14px; margin-top: 8px; white-space: pre-wrap; max-height: 7.5em; overflow: hidden; position: relative; }
+  .pub .texto.aberto { max-height: none; }
+  .pub .acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  .etq { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 99px; background: var(--surface-3); color: var(--ink-2); margin-right: 4px; }
+  .etq.pasta { background: var(--ok-bg, #e7f4ea); color: var(--ok, #2e7d32); }
+  .etq.sem { background: var(--warn-bg, #fdf3d8); color: var(--warn, #8a6d00); }
+  .etq.prazo { background: var(--bad-bg, #f9e1df); color: var(--bad, #b3261e); font-weight: 600; }
+  .etq.ia { background: var(--info-bg, #e3eefb); color: var(--info, #1f5fbf); }
+  .aviso { border-left: 3px solid var(--warn); background: var(--warn-bg, var(--surface-2)); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 14px; margin: 8px 0; }
+  .rolagem { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-key); margin-top: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <a class="marca" href="../" aria-label="HUB TPC, página inicial"><span class="marca-tpc">TPC</span><span class="marca-txt"><b>HUB</b> Criminal</span></a>
+    <nav class="migalha" aria-label="Você está em"><span>/</span><span>Central de publicações</span></nav>
+    <div class="espaco"></div>
+    <button class="btn-icone" type="button" onclick="HUB.alternarTema()" aria-label="Alternar tema claro ou escuro" title="Tema"><span data-tema-icone>☾</span></button>
+  </div>
+</header>
+<div class="faixa"></div>
+
+<main class="wrap">
+  <section class="heroi">
+    <div class="sobretitulo">Ferramenta 31 · Controladoria</div>
+    <h1>Central de publicações</h1>
+    <p class="lead">Busca diária das intimações e comunicações processuais no Diário de Justiça Eletrônico Nacional (DJEN), pelas OABs dos advogados e pelos nomes dos clientes, com vinculação às pastas da carteira, prazo estimado, triagem, resumo por advogado e teste em paralelo com o serviço de publicações contratado.</p>
+    <div class="chips"><span>DJEN · CNJ</span><span>Lei 11.419/2006, art. 4º</span><span>CPP, art. 798</span><span>CPC, arts. 219 e 224</span></div>
+  </section>
+
+  <section class="secao" style="padding-top:18px">
+    <div class="card bloco">
+      <h2>1. Busca</h2>
+      <div class="grade g4">
+        <label class="campo">Período<select id="periodo"><option value="ultima">Desde a última busca</option><option value="0">Hoje</option><option value="3">Últimos 3 dias</option><option value="7" selected>Últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30">Últimos 30 dias</option><option value="intervalo">Intervalo</option></select></label>
+        <label class="campo" id="campoDe" hidden>De<input type="date" id="de"></label>
+        <label class="campo" id="campoAte" hidden>Até<input type="date" id="ate"></label>
+        <label class="check" style="align-self:end;font-size:14px"><input type="checkbox" id="porClientes" checked> Buscar também pelos nomes dos clientes</label>
+      </div>
+      <div class="linha-btns" style="margin-top:12px"><button type="button" class="btn" id="buscar">Buscar publicações</button><button type="button" class="btn sec" id="cancelar" hidden>Cancelar</button><span class="pequeno" id="estado"></span></div>
+      <div id="barra" hidden style="height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:10px"><i style="display:block;height:100%;width:0;background:var(--ink-2)"></i></div>
+      <details style="margin-top:14px" id="cfgBloco"><summary style="cursor:pointer"><b>Advogados e nomes monitorados</b> <span class="pequeno mudo" id="cfgResumo"></span></summary>
+        <div class="rolagem" style="max-height:none"><table class="t"><thead><tr><th></th><th>Advogado</th><th>OAB</th><th>UF</th><th>E-mail para o resumo</th><th></th></tr></thead><tbody id="advs"></tbody></table></div>
+        <div class="linha-btns" style="margin-top:8px"><button type="button" class="btn sec" id="novoAdv">Incluir advogado</button></div>
+        <label class="campo" style="margin-top:12px">Clientes e empresas monitorados, um nome completo por linha (guardados cifrados neste navegador)<textarea id="clientes" rows="5" placeholder="Nome completo da pessoa ou razão social da empresa"></textarea></label>
+        <label class="campo" style="margin-top:8px">Termos a ignorar, um por linha (homônimos e publicações sem interesse)<textarea id="ignorar" rows="3" placeholder="Ex.: nome de homônimo, sigla de tribunal, classe processual"></textarea></label>
+      </details>
+    </div>
+
+    <div class="card bloco" id="resBloco" hidden>
+      <div class="linha-btns" style="justify-content:space-between;margin:0"><h2 style="margin:0">2. Publicações</h2>
+        <span class="linha-btns" style="margin:0"><button type="button" class="btn" id="resumoBtn">Resumo diário por advogado</button><button type="button" class="btn sec" id="xlsx">Planilha (Excel)</button><button type="button" class="btn sec" id="word">Relatório (Word)</button></span></div>
+      <div id="kpis"></div>
+      <div id="avisos"></div>
+      <details style="margin:6px 0 10px" id="iaBloco"><summary style="cursor:pointer"><b>Triagem pelo Claude</b> <span class="pequeno mudo">(opcional: tipo de ato, providência, prazo e urgência de cada publicação)</span></summary>
+        <div class="grade g4" style="margin-top:8px">
+          <label class="campo" style="grid-column:span 2">Chave da API da Anthropic<input type="password" id="chave" autocomplete="off" placeholder="sk-ant-..."></label>
+          <label class="campo">Modelo<select id="modelo"><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (rápido)</option><option value="claude-opus-5-5">Claude Opus 5.5 (mais criterioso)</option></select></label>
+          <label class="check" style="align-self:end;font-size:14px"><input type="checkbox" id="lembrarChave"> Lembrar a chave neste navegador</label>
+        </div>
+        <p class="pequeno mudo" style="margin:6px 0">As publicações do DJEN são públicas; à Anthropic vão apenas o texto de cada publicação e os dados do processo, sem os nomes dos clientes monitorados nem as anotações da equipe.</p>
+        <div class="linha-btns"><button type="button" class="btn sec" id="triar">Fazer a triagem das publicações sem triagem</button><span class="pequeno" id="iaEstado"></span></div>
+      </details>
+      <div class="filtros">
+        <label class="campo">Situação<select id="fSit"><option value="">Todas</option><option value="nova" selected>Novas</option><option value="aberta">Não tratadas</option><option value="tratada">Tratadas</option></select></label>
+        <label class="campo">Advogado<select id="fAdv"><option value="">Todos</option></select></label>
+        <label class="campo">Pasta<select id="fPasta"><option value="">Todas</option><option value="com">Vinculadas a pasta</option><option value="sem">Sem pasta no ADVWin</option></select></label>
+        <label class="campo">Tribunal<select id="fTrib"><option value="">Todos</option></select></label>
+        <label class="campo" style="flex:1;min-width:200px">Buscar<input type="search" id="fBusca" placeholder="Processo, parte, órgão, texto"></label>
+        <button type="button" class="btn sec" id="tratarTodas" title="Marca como tratadas as publicações exibidas">Marcar exibidas como tratadas</button>
+      </div>
+      <div id="lista"></div>
+    </div>
+
+    <div class="card bloco" id="cmpBloco" hidden>
+      <h2>3. Teste em paralelo com o serviço atual</h2>
+      <p class="pequeno mudo" style="margin:0 0 10px">Anexe o arquivo das publicações entregue pelo serviço contratado no mesmo período (Excel, CSV, Word, PDF com texto ou TXT). A ferramenta extrai os números de processo e compara com o que o DJEN trouxe, para medir a cobertura antes de qualquer decisão.</p>
+      <div class="linha-btns"><input type="file" id="arqFornecedor" accept=".xlsx,.xls,.csv,.txt,.docx,.pdf,.html,.htm,.xml"><span class="pequeno" id="cmpEstado"></span></div>
+      <div id="cmp"></div>
+    </div>
+
+    <div class="card bloco">
+      <details class="cfg"><summary>Como funciona e cuidados</summary>
+        <p class="pequeno" style="margin-top:10px">A busca usa a API pública de comunicações processuais do CNJ, que reúne as publicações do DJEN. Ela só atende a acessos feitos do Brasil; fora do país, a busca passa pelo serviço do escritório. Tribunais e intimações que ainda não circulam pelo DJEN, como intimações eletrônicas que exigem login no sistema do tribunal, não aparecem aqui: por isso a ferramenta deve rodar em paralelo ao serviço contratado até que o teste da seção 3 mostre a cobertura real.</p>
+        <p class="pequeno">O prazo exibido é uma estimativa: publicação no primeiro dia útil seguinte à disponibilização e início da contagem no dia útil seguinte à publicação (Lei 11.419/2006, art. 4º, §§ 3º e 4º), com dias corridos nos processos penais (CPP, art. 798) e dias úteis nos demais (CPC, art. 219). Consideram-se os feriados nacionais e a Sexta-feira Santa, mas não os feriados locais, os pontos facultativos nem as suspensões de expediente; o período de 20 de dezembro a 20 de janeiro é apenas sinalizado. Confira sempre o prazo no processo.</p>
+        <p class="pequeno">As publicações, as anotações e a lista de clientes ficam guardadas cifradas neste navegador, com a senha do HUB. A vinculação às pastas usa a base do ADVWin carregada na ferramenta Gestão da carteira, neste mesmo navegador.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="wrap"><b>TPC ADVOGADOS</b> · HUB. Fonte: Diário de Justiça Eletrônico Nacional (CNJ), API pública de comunicações processuais.</div>
+</footer>
+<script src="../vendor/jszip/jszip.min.js"></script>
+<script src="../assets/hub.js"></script>
+<script src="../assets/peca.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.27.0/lib/msal-browser.min.js"></script>
+<script src="../relatorio/envio.js"></script>
+<script src="prazos.js"></script>
+<script src="app.js"></script>
+<script type="module" src="ia.js"></script>
+</body>
+</html>

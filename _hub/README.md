@@ -150,6 +150,13 @@ _hub/  (publicada cifrada em hub/)
                               mp4-muxer (vendor/mp4-muxer), ou gravação em tempo real pelo MediaRecorder como reserva
     kit.js                    kit para a peça: quadros-chave (automáticos ou marcados na linha do tempo), hash SHA-256 e
                               QR code em Word, pelo módulo compartilhado assets/kitpeca.js e o vendor qrcode-generator
+  publicacoes/
+    prazos.js                 Central de publicações: prazo estimado (Lei 11.419/2006, art. 4º; CPP, art. 798; CPC, art. 219),
+                              feriados nacionais, prazos usuais do CPP pelo ato, audiências e sessões
+    app.js                    busca no DJEN por OAB e nome (direta ou pelo sherlock-tpc em /publico/djen), estado cifrado no
+                              IndexedDB, vínculo com as pastas da Gestão da carteira, resumo por advogado, Excel, Word e
+                              comparação com o arquivo do serviço contratado
+    ia.js                     triagem opcional pelo Claude (SDK da Anthropic no navegador, chave do usuário)
   ambiental/
     extrator.js               Mapa do crime ambiental: coordenadas em graus, minutos e segundos (tolerante ao OCR), decimais
                               e UTM; rótulo, categoria, documento, data e página; cronologia do estudo de caso

@@ -28,7 +28,7 @@ export default {
     const json = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: Object.assign({ "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, cors) });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const p = new URL(req.url).pathname.replace(/\/+$/, "") || "/";
-    if (p === "/" || p === "/status") return json({ ok: true, servico: "sherlock", versao: 6, sites: Object.keys(SITES).length, publico: ["transparencia", "djen", "diarios", "email"], emailSites: Object.keys(SITES_EMAIL).length, juris: true, erb: true, socios: true, rtc: true, doutrina: !!env.GITHUB_TOKEN });
+    if (p === "/" || p === "/status") return json({ ok: true, servico: "sherlock", versao: 7, djenOab: true, sites: Object.keys(SITES).length, publico: ["transparencia", "djen", "diarios", "email"], emailSites: Object.keys(SITES_EMAIL).length, juris: true, erb: true, socios: true, rtc: true, doutrina: !!env.GITHUB_TOKEN });
     if (permitida !== "*" && origem && origem !== permitida) return json({ erro: "Origem não autorizada." }, 403);
     if (env.APP_TOKEN && req.headers.get("X-App-Token") !== env.APP_TOKEN) return json({ erro: "Token inválido." }, 401);
 
