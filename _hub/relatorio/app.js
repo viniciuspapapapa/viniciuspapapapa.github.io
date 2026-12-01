@@ -20,16 +20,26 @@
   }
 
   /* ------------------------------------------------------------------ conexão com o DataJud */
-  const cfg = () => { const l = ler("relatorio_datajud", null); return l && l.url ? l : (ESCRITORIO.datajud || {}); };
+  /* endereço do serviço intermediário: sempre absoluto (https://), sem /status ou /consulta no fim e nunca o próprio
+     site do HUB. Um endereço salvo sem o protocolo virava caminho relativo, e a consulta ia para o GitHub Pages, que
+     recusa POST com a resposta 405. Endereço inválido cai no serviço do escritório. */
+  const PADRAO_DJ = "https://datajud-tpc.viniciuspapapapa.workers.dev";
+  function normalizarUrl(u) {
+    u = String(u || "").trim(); if (!u) return "";
+    if (!/^https?:\/\//i.test(u)) u = "https://" + u.replace(/^\/+/, "");
+    try { const x = new URL(u); if (x.origin === location.origin || /(^|\.)github\.io$/i.test(x.hostname)) return ""; return (x.origin + x.pathname.replace(/\/(status|consulta)\/?$/i, "")).replace(/\/+$/, ""); } catch (e) { return ""; }
+  }
+  const cfgOficial = () => { const o = ESCRITORIO.datajud || {}; return { url: normalizarUrl(o.url) || PADRAO_DJ, token: o.token || "", oficial: true }; };
+  const cfg = () => { const l = ler("relatorio_datajud", null), u = l && normalizarUrl(l.url); return u ? { url: u, token: l.token || "" } : cfgOficial(); };
   function resumoCfg() {
     const l = ler("relatorio_datajud", null), c = cfg();
-    $("#djResumo").textContent = l && l.url ? "· configuração deste navegador" : c.url ? "· configurada pelo escritório" : "· não configurada";
+    $("#djResumo").textContent = l && l.url ? (normalizarUrl(l.url) ? "· configuração deste navegador" : "· configuração deste navegador inválida; usando a do escritório") : c.url ? "· configurada pelo escritório" : "· não configurada";
     $("#djUrl").value = l && l.url ? l.url : ""; $("#djToken").value = l && l.url ? l.token || "" : "";
     $("#djUrl").placeholder = (ESCRITORIO.datajud || {}).url || "https://datajud-tpc.seu-usuario.workers.dev";
     if (!c.url) $("#cfgDj").open = true;
   }
-  async function chamar(caminho, corpo) {
-    const c = cfg();
+  async function chamar(caminho, corpo, c) {
+    c = c || cfg();
     if (!c.url) throw new Error("Configure a conexão com o DataJud ou use o texto dos andamentos ou o PDF dos autos.");
     let r = null;
     /* falhas de rede passageiras (implantação em curso no Cloudflare, DataJud lento): até três tentativas */
@@ -39,14 +49,24 @@
       catch (e) { r = null; }
     }
     if (!r) throw new Error("Não foi possível alcançar o serviço intermediário do DataJud depois de três tentativas. Verifique a conexão; se persistir, abra o endereço do serviço seguido de /status para conferir se ele está no ar.");
+    const html = /text\/html/i.test(r.headers.get("content-type") || "");
+    if ((r.status === 405 || r.status === 501 || (html && r.status < 500)) && !c.oficial) {
+      /* a configuração deste navegador aponta para um endereço que não é o serviço: volta ao serviço do escritório */
+      gravar("relatorio_datajud", null); resumoCfg();
+      window.HUB && window.HUB.toast && window.HUB.toast("O endereço do DataJud salvo neste navegador não era o do serviço; a ferramenta voltou ao serviço do escritório.", 6000);
+      return chamar(caminho, corpo, cfgOficial());
+    }
     const j = await r.json().catch(() => ({}));
+    if (!r.ok && (r.status === 405 || (html && r.status < 500))) throw new Error("O endereço configurado para o DataJud (" + c.url + ") não é o do serviço intermediário (resposta " + r.status + "). Em Conexão com o DataJud, use \"Usar o padrão do escritório\".");
     if (!r.ok) throw new Error(r.status === 401 ? "Senha do serviço do DataJud recusada." : r.status === 404 && !j.erro ? "O serviço do DataJud está sem o código publicado (resposta 404). Confira a implantação no Cloudflare." : j.erro || "O serviço respondeu " + r.status + ".");
     return j;
   }
   /* o serviço devolve a resposta do DataJud sem alterações (hits.hits[]._source); versões antigas devolviam { processos } */
   const consultarDJ = async n => { const j = await chamar("/consulta", { numero: T.dig(n) }); return j.processos ? j : { numero: T.dig(n), processos: ((j.hits || {}).hits || []).map(h => h._source) }; };
   $("#djSalvar").onclick = async () => {
-    gravar("relatorio_datajud", $("#djUrl").value.trim() ? { url: $("#djUrl").value.trim(), token: $("#djToken").value.trim() } : null); resumoCfg();
+    const digitada = $("#djUrl").value.trim(), url = normalizarUrl(digitada);
+    if (digitada && !url) { const e = $("#djEstado"); e.className = "estado erro"; e.textContent = "Endereço inválido: informe o endereço do serviço intermediário (por exemplo, " + PADRAO_DJ + "), não o do HUB."; return; }
+    gravar("relatorio_datajud", url ? { url, token: $("#djToken").value.trim() } : null); resumoCfg();
     const e = $("#djEstado"); e.className = "estado info"; e.textContent = "Testando…";
     try { await chamar("/status"); e.className = "estado ok"; e.textContent = "Conexão funcionando."; } catch (x) { e.className = "estado erro"; e.textContent = x.message; }
   };
