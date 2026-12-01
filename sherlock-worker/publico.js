@@ -36,10 +36,15 @@ export async function publico(p, url, req, env) {
     return { st: 200, corpo: { fonte: "Portal da Transparência (CGU)", rota, url: alvo.href.replace(/chave[^&]*/i, ""), http: r.http, erro: r.erro, dados: r.dados } };
   }
   if (p === "/publico/djen") {
-    const nome = (q.get("nome") || "").trim(); if (nome.length < 5) return { st: 400, corpo: { erro: "Informe o nome completo." } };
+    /* por nome da parte ou pela OAB do advogado (Central de publicações), com período opcional */
+    const nome = (q.get("nome") || "").trim(), oab = (q.get("oab") || "").replace(/\D/g, ""), uf = (q.get("uf") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
+    if (!(oab && uf) && nome.length < 5) return { st: 400, corpo: { erro: "Informe o nome completo ou a OAB com a UF." } };
     const alvo = new URL("https://comunicaapi.pje.jus.br/api/v1/comunicacao");
-    alvo.searchParams.set("nomeParte", nome.slice(0, 120)); alvo.searchParams.set("pagina", q.get("pagina") || "1"); alvo.searchParams.set("itensPorPagina", "100");
-    if (q.get("desde")) alvo.searchParams.set("dataDisponibilizacaoInicio", q.get("desde"));
+    if (oab && uf) { alvo.searchParams.set("numeroOab", oab.slice(0, 8)); alvo.searchParams.set("ufOab", uf); } else alvo.searchParams.set("nomeParte", nome.slice(0, 120));
+    alvo.searchParams.set("pagina", String(Math.max(1, Math.min(50, +q.get("pagina") || 1)))); alvo.searchParams.set("itensPorPagina", "100");
+    const dt = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "") ? s : "";
+    if (dt(q.get("desde"))) alvo.searchParams.set("dataDisponibilizacaoInicio", q.get("desde"));
+    if (dt(q.get("ate"))) alvo.searchParams.set("dataDisponibilizacaoFim", q.get("ate"));
     const r = await buscar(alvo.href);
     return { st: 200, corpo: { fonte: "Diário de Justiça Eletrônico Nacional (CNJ)", url: alvo.href, http: r.http, erro: r.erro, dados: r.dados } };
   }
