@@ -109,7 +109,7 @@
   }
   function tudo() { selectsPessoas(); kpis(); quadro(); linha(); tabelaAus(); tabelaEq(); calcForm(); $("#contAus").textContent = E.ausencias.filter(a => a.status !== "cancelada").length || ""; $("#contEq").textContent = ativos().length || ""; }
   const mudou = async () => { tudo(); await salvar(); };
-  $("#abas").addEventListener("click", e => { const b = e.target.closest("[data-aba]"); if (!b) return; $$("#abas .aba").forEach(x => x.setAttribute("aria-selected", String(x === b))); $$(".painel").forEach(p => { p.hidden = p.id !== "p-" + b.dataset.aba; }); });
+  $("#abas").addEventListener("click", e => { const b = e.target.closest("[data-aba]"); if (!b) return; $$("#abas .aba").forEach(x => x.setAttribute("aria-selected", String(x === b))); $$(".painel").forEach(p => { p.hidden = p.id !== "p-" + b.dataset.aba; }); if (b.dataset.aba === "linha") { delete $("#gantt").dataset.pronto; gantt(); } });
   const irAba = a => $('#abas [data-aba="' + a + '"]').click();
 
   function kpis() {
@@ -162,32 +162,107 @@
       "<b>Trabalhando (" + trab.length + ")</b>" + (trab.length ? "<ul>" + trab.map(p => '<li><i style="background:var(--ok)"></i><span>' + esc(p.nome) + " <small>" + esc(p.cargo || "") + "</small></span></li>").join("") + "</ul>" : '<p class="pequeno mudo">Ninguém trabalhando.</p>') +
       '<button type="button" class="btn sec peq" data-lancar="' + iso + '">Lançar ausência a partir deste dia</button>';
   }
-  $("#meses").addEventListener("click", e => { const b = e.target.closest("[data-dia]"); if (!b) return; SEL = b.dataset.dia; quadro(); });
+  $("#meses").addEventListener("click", e => { const b = e.target.closest("[data-dia]"); if (!b) return; SEL = b.dataset.dia; quadro(); gantt(); });
   $("#painelDia").addEventListener("click", e => { const b = e.target.closest("[data-lancar]"); if (!b) return; novoForm(); $("#aIni").value = b.dataset.lancar; sincronizar("dias"); irAba("ausencias"); $("#aPessoa").focus(); });
   ["#qIni", "#qMeses", "#qPessoa"].forEach(s => $(s).addEventListener("change", () => { quadro(); linha(); kpis(); }));
   $$("[data-mover]").forEach(b => b.addEventListener("click", () => { const [a, m] = ($("#qIni").value || hoje().slice(0, 7)).split("-").map(Number), d = new Date(Date.UTC(a, m - 1 + +b.dataset.mover, 1)); $("#qIni").value = d.toISOString().slice(0, 7); quadro(); linha(); kpis(); }));
   $("#hojeBtn").onclick = () => { $("#qIni").value = hoje().slice(0, 7); SEL = hoje(); quadro(); linha(); kpis(); };
 
-  /* ------------------------------------------------------------------ linha do tempo */
-  function linha() {
-    const P = periodoQuadro(), L = locais(), dias = C.lista(P.ini, P.fim), h = hoje(), filtro = $("#qPessoa").value;
-    const gente = (filtro ? E.pessoas.filter(p => p.id === filtro) : E.pessoas.filter(p => p.ativo !== false || E.ausencias.some(a => a.pessoaId === p.id && a.fim >= P.ini && a.ini <= P.fim))).sort((a, b) => a.nome.localeCompare(b.nome));
-    if (!gente.length) { $("#tl").innerHTML = '<p class="pequeno mudo" style="padding:14px">Cadastre a equipe e lance as férias para ver a linha do tempo.</p>'; return; }
-    const info = dias.map(d => C.infoDia(d, L));
-    let h1 = '<table><thead><tr><th class="nome">Pessoa</th>' + dias.map((d, k) => '<th class="' + (d.endsWith("-01") ? "m1" : "") + '" title="' + br(d) + '">' + (d.endsWith("-01") || k === 0 ? '<span style="display:block;font-weight:700;color:var(--ink)">' + MESES[+d.slice(5, 7) - 1].slice(0, 3) + "</span>" : "") + +d.slice(8) + "</th>").join("") + "</tr></thead><tbody>";
-    for (const p of gente) {
-      h1 += '<tr><td class="nome" title="' + esc(p.nome) + '">' + esc(p.nome) + "</td>";
-      dias.forEach((d, k) => {
-        const a = E.ausencias.find(x => x.pessoaId === p.id && x.status !== "cancelada" && x.ini <= d && x.fim >= d), i = info[k];
-        const cl = ["c", i.fds ? "fds" : "", i.feriado ? "fer" : "", d === h ? "hoje" : "", a && a.ini === d ? "ini" : "", a && a.fim === d ? "fim" : ""].filter(Boolean).join(" ");
-        h1 += '<td class="' + cl + '">' + (a ? '<div class="barra" style="background:' + TIPOS[a.tipo][1] + (a.status === "planejada" ? ";opacity:.5;background-image:repeating-linear-gradient(45deg,transparent 0 4px,rgba(255,255,255,.45) 4px 7px)" : "") + '" title="' + esc(p.nome + " · " + TIPOS[a.tipo][0] + " · " + br(a.ini) + " a " + br(a.fim) + (a.substitutoId ? " · substituto: " + nome(a.substitutoId) : "") + (a.status === "planejada" ? " · planejada" : "")) + '"></div>' : "") + "</td>";
-      });
-      h1 += "</tr>";
-    }
-    h1 += '<tr class="picos"><td class="nome">Ausentes no dia</td>' + dias.map(d => { const n = new Set(ausentesEm(d).map(a => a.pessoaId)).size; return '<td class="' + (n >= E.cfg.pico ? "alto" : "") + '">' + (n || "") + "</td>"; }).join("") + "</tr></tbody></table>";
-    $("#tl").innerHTML = h1;
-    const alvo = $("#tl td.hoje"); if (alvo) $("#tl").scrollLeft = Math.max(0, alvo.offsetLeft - 260);
+  /* ------------------------------------------------------------------ gráfico de Gantt */
+  const DIAS_CURTO = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+  const ddmm = iso => iso.slice(8) + "/" + iso.slice(5, 7);
+  const contagem = iso => new Set(ausentesEm(iso).map(a => a.pessoaId)).size;
+  function relativo(a, h) {
+    const dif = (x, y) => Math.round((C.D(x) - C.D(y)) / 864e5);
+    if (a.ini > h) { const n = dif(a.ini, h); return n === 1 ? "sai amanhã" : "sai em " + n + " dias"; }
+    if (a.fim >= h) { const r = retorno(a.fim), n = dif(r, h); return "fora agora; volta " + (n === 1 ? "amanhã" : "em " + n + " dias"); }
+    const n = dif(h, a.fim); return "voltou há " + n + (n === 1 ? " dia" : " dias");
   }
+  function diaSelecionado(P) { const h = hoje(); return SEL && SEL >= P.ini && SEL <= P.fim ? SEL : h >= P.ini && h <= P.fim ? h : P.ini; }
+  function resumoDia(iso) {
+    const aus = ausentesEm(iso), fora = [...new Set(aus.map(a => a.pessoaId))], trab = ativos().filter(p => !fora.includes(p.id)).map(p => p.nome.split(" ")[0]).sort();
+    const i = C.infoDia(iso, locais()), lista = n => n.length > 1 ? n.slice(0, -1).join(", ") + " e " + n[n.length - 1] : n.join("");
+    $("#gResumo").innerHTML = "<h3>" + DIAS_CURTO[i.dow] + ", " + br(iso) + (i.feriado ? ' <small class="mudo" style="font-size:13px;font-weight:500">· ' + esc(i.feriado) + "</small>" : i.facultativo ? ' <small class="mudo" style="font-size:13px;font-weight:500">· ' + esc(i.facultativo) + "</small>" : "") + "</h3>" +
+      (fora.length ? '<div class="chips-fora">' + fora.map(id => { const a = aus.find(x => x.pessoaId === id); return "<span>" + esc(nome(id).split(" ").slice(0, 2).join(" ")) + "<small>volta " + ddmm(retorno(a.fim)) + "</small></span>"; }).join("") + "</div>" : "") +
+      "<p>" + fora.length + " de " + ativos().length + " fora" + (trab.length ? " · Trabalhando: " + esc(lista(trab)) : " · ninguém trabalhando") + "</p>";
+  }
+  function gantt() {
+    const box = $("#gantt"); if (!box) return;
+    const P = periodoQuadro(), L = locais(), dias = C.lista(P.ini, P.fim), h = hoje(), sel = diaSelecionado(P);
+    const estreito = innerWidth <= 640, NOME = estreito ? 130 : 190, DW = estreito ? 8 : 10, W = NOME + dias.length * DW + 96;
+    const xd = iso => NOME + Math.round((C.D(iso) - C.D(P.ini)) / 864e5) * DW;
+    $("#gDia").value = sel; $("#gDia").min = P.ini; $("#gDia").max = P.fim;
+    resumoDia(sel);
+    const vis = E.ausencias.filter(a => a.status !== "cancelada" && a.ini <= P.fim && a.fim >= P.ini);
+    const foraSel = new Set(ausentesEm(sel).map(a => a.pessoaId));
+    let ids = [...new Set(vis.slice().sort((a, b) => a.ini.localeCompare(b.ini)).map(a => a.pessoaId))];
+    if ($("#gTodos").checked) ids = ids.concat(ativos().map(p => p.id).filter(id => !ids.includes(id)).sort((a, b) => nome(a).localeCompare(nome(b))));
+    if ($("#qPessoa").value) ids = ids.filter(id => id === $("#qPessoa").value);
+    const linhasH = 46 + ids.length * 70 + 92 + 30;
+    let fundo = "";
+    dias.forEach(d => { const i = C.infoDia(d, L); if (i.feriado || i.facultativo) fundo += '<div class="g-col fer" style="left:' + xd(d) + "px;width:" + DW + 'px" title="' + esc(br(d) + " · " + (i.feriado || i.facultativo)) + '"></div>'; else if (i.fds) fundo += '<div class="g-col fds" style="left:' + xd(d) + "px;width:" + DW + 'px"></div>'; });
+    if (h >= P.ini && h <= P.fim) fundo += '<div class="g-linha-v hoje" style="left:' + (xd(h) + DW / 2) + 'px"></div>';
+    fundo += '<div class="g-linha-v sel" style="left:' + (xd(sel) + DW / 2) + 'px"></div>';
+    let cab = '<div class="g-cab"><div class="rot">Seg. de cada semana</div>';
+    const hx = h >= P.ini && h <= P.fim ? xd(h) + DW / 2 : -999;
+    dias.forEach((d, k) => { if (k === 0 || d.endsWith("-01")) cab += '<div class="g-mes" style="left:' + (Math.abs(xd(d) - hx) < 44 ? hx + 36 : xd(d)) + 'px">' + MESES[+d.slice(5, 7) - 1] + " " + d.slice(0, 4) + "</div>"; if (C.D(d).getUTCDay() === 1) cab += '<div class="g-seg" style="left:' + xd(d) + 'px">' + +d.slice(8) + "</div>"; });
+    if (h >= P.ini && h <= P.fim) cab += '<div class="g-hoje-rot" style="left:' + (xd(h) + DW / 2) + 'px">hoje</div>';
+    cab += "</div>";
+    let linhas = "";
+    for (const id of ids) {
+      const minhas = vis.filter(a => a.pessoaId === id).sort((a, b) => a.ini.localeCompare(b.ini));
+      const ref = minhas.find(a => a.ini <= sel && a.fim >= sel) || minhas.find(a => a.ini > h) || minhas[minhas.length - 1];
+      linhas += '<div class="g-row"><div class="g-nome" title="' + esc(nome(id)) + '"><b>' + esc(nome(id)) + "</b>" + (ref ? "<small>" + ddmm(ref.ini) + " a " + ddmm(ref.fim) + " · <strong>" + C.diasCorridos(ref.ini, ref.fim) + " dias</strong></small><small>" + esc(relativo(ref, h)) + (minhas.length > 1 ? " · " + minhas.length + " períodos" : "") + "</small>" : "<small>sem ausência no período</small>") + "</div>";
+      for (const a of minhas) {
+        const ini = a.ini < P.ini ? P.ini : a.ini, fim = a.fim > P.fim ? P.fim : a.fim, l = xd(ini), w = C.diasCorridos(ini, fim) * DW;
+        const escuro = conta(a) && a.ini <= sel && a.fim >= sel;
+        linhas += '<div class="g-barra' + (escuro ? " sel" : "") + (a.status === "planejada" ? " plan" : "") + '" style="left:' + l + "px;width:" + w + 'px" title="' + esc(nome(id) + " · " + TIPOS[a.tipo][0] + " · " + br(a.ini) + " a " + br(a.fim) + " (" + C.diasCorridos(a.ini, a.fim) + " dias)" + (a.substitutoId ? " · substituto: " + nome(a.substitutoId) : "") + (a.status === "planejada" ? " · planejada" : "")) + '"></div>';
+        linhas += '<div class="g-volta" style="left:' + (l + w) + 'px">volta ' + ddmm(retorno(a.fim)) + "</div>";
+      }
+      linhas += "</div>";
+    }
+    if (!ids.length) linhas = '<div class="g-row" style="height:60px"><div class="g-nome" style="width:auto;right:0;border:0"><small style="padding-top:12px">Nenhuma ausência no período. Lance as férias na aba Férias e ausências ou marque "Mostrar toda a equipe".</small></div></div>';
+    /* histograma: pessoas fora por dia; o pico (o maior número do período) em amarelo */
+    const cont = dias.map(contagem), max = Math.max(0, ...cont);
+    let hist = '<div class="g-hist"><div class="g-nome"><b>Pessoas fora</b><small>por dia</small></div>';
+    cont.forEach((n, k) => {
+      if (!n) return; const d = dias[k], alt = Math.max(4, Math.round(n / Math.max(max, 1) * 62)), pico = n === max && max >= 2;
+      hist += '<div class="g-h' + (pico ? " pico" : "") + (d === sel ? " sel" : "") + '" style="left:' + (xd(d) + 1) + "px;width:" + (DW - 2) + "px;height:" + alt + 'px" title="' + br(d) + ": " + n + (n === 1 ? " pessoa fora" : " pessoas fora") + '"></div>';
+      const inicioPico = pico && (k === 0 || cont[k - 1] !== max);
+      if (d === sel || inicioPico) hist += '<div class="g-hn" style="left:' + (xd(d) + DW / 2) + "px;bottom:" + (alt + 8) + 'px">' + n + "</div>";
+    });
+    hist += '<div class="g-dsel" style="left:' + (xd(sel) + DW / 2) + 'px">' + ddmm(sel) + "</div></div>";
+    const rolagem = box.scrollLeft, primeira = !box.dataset.pronto;
+    box.innerHTML = '<div class="g-in" style="width:' + W + "px;height:" + linhasH + 'px">' + fundo + cab + linhas + hist + '<div class="g-fundo"></div></div>';
+    if (primeira) { box.dataset.pronto = "1"; box.scrollLeft = Math.max(0, xd(sel) - NOME - box.clientWidth / 3); } else box.scrollLeft = rolagem;
+    box.dataset.ini = P.ini; box.dataset.nome = NOME; box.dataset.dw = DW;
+  }
+  function escolher(iso) {
+    const P = periodoQuadro();
+    if (iso < P.ini || iso > P.fim) { $("#qIni").value = iso.slice(0, 7); delete $("#gantt").dataset.pronto; }
+    SEL = iso; quadro(); gantt(); kpis();
+    const box = $("#gantt"), NOME = +box.dataset.nome, DW = +box.dataset.dw, x = NOME + Math.round((C.D(iso) - C.D(box.dataset.ini)) / 864e5) * DW;
+    if (x - box.scrollLeft < NOME + 20 || x - box.scrollLeft > box.clientWidth - 60) box.scrollTo({ left: Math.max(0, x - NOME - box.clientWidth / 3), behavior: "smooth" });
+  }
+  $("#gantt").addEventListener("click", e => {
+    const box = $("#gantt"), r = box.getBoundingClientRect(), NOME = +box.dataset.nome, DW = +box.dataset.dw;
+    if (e.clientX - r.left < NOME) return;
+    const px = e.clientX - r.left + box.scrollLeft - NOME, k = Math.floor(px / DW); if (k < 0) return;
+    const iso = C.soma(box.dataset.ini, k), P = periodoQuadro(); if (iso > P.fim) return;
+    escolher(iso);
+  });
+  $("#gantt").addEventListener("keydown", e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.preventDefault(); escolher(C.soma(diaSelecionado(periodoQuadro()), e.key === "ArrowLeft" ? -1 : 1)); });
+  $$("[data-gdia]").forEach(b => b.addEventListener("click", () => escolher(C.soma(diaSelecionado(periodoQuadro()), +b.dataset.gdia))));
+  $("#gDia").addEventListener("change", () => { if ($("#gDia").value) escolher($("#gDia").value); });
+  $("#gHoje").onclick = () => escolher(hoje());
+  $("#gPico").onclick = () => {
+    const P = periodoQuadro(), dias = C.lista(P.ini, P.fim); let melhor = null, max = 0;
+    for (const d of dias) { const n = contagem(d); if (n > max) { max = n; melhor = d; } }
+    if (melhor) escolher(melhor); else window.HUB.toast("Ninguém fora no período do quadro.");
+  };
+  $("#gTodos").addEventListener("change", gantt);
+  let tRes = 0; addEventListener("resize", () => { clearTimeout(tRes); tRes = setTimeout(() => { if (!$("#p-linha").hidden) gantt(); }, 150); });
+  const linha = gantt;
 
   /* ------------------------------------------------------------------ formulário de ausência */
   $("#aTipo").innerHTML = Object.entries(TIPOS).map(([k, [r]]) => '<option value="' + k + '">' + r + "</option>").join("");
