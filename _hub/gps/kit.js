@@ -42,7 +42,7 @@
       const idxs = momentos.map(m => v.quadroDoTempo(pl, m.T));
       est("Baixando o mapa dos quadros…"); await v.baixarBlocos(pl, v.CACHE, v.blocosDe(pl, idxs));
       const cv = document.createElement("canvas"); cv.width = pl.W; cv.height = pl.H; const ctx = cv.getContext("2d", { alpha: false });
-      try { await document.fonts.load("600 20px 'Red Hat Text'"); } catch (e) { /* fontes do sistema */ }
+      try { await document.fonts.load("600 20px 'Inter'"); } catch (e) { /* fontes do sistema */ }
       const quadros = [];
       for (let n = 0; n < idxs.length; n++) {
         /* o quadro mostra exatamente o instante escolhido, com o enquadramento do quadro mais próximo do vídeo */

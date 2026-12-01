@@ -1,0 +1,115 @@
+/* HUB TPC · camada de movimento e acabamento (carregada depois dos estilos de cada página).
+ * Regras de "animation-discipline" (open-design): só transform e opacity; 140 a 240 ms nos controles, até 420 ms em entradas
+ * e trocas de contexto; mola leve nas posições; nada em laço contínuo; tudo some com prefers-reduced-motion. */
+
+@keyframes od-sobe { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes od-surge { from { opacity: 0; transform: translateY(8px) scale(.975); } to { opacity: 1; transform: none; } }
+@keyframes od-gaveta { from { opacity: .4; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+@keyframes od-menu { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes od-progresso { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes od-brilho { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Entrada da página: as seções principais sobem em sequência curta (só na abertura; hub.js retira a classe depois) */
+html.od-entrada main > *:not(.modal-fundo):not(script) { animation: od-sobe 620ms var(--ease-out) both; }
+html.od-entrada main > *:nth-child(2) { animation-delay: 60ms; }
+html.od-entrada main > *:nth-child(3) { animation-delay: 120ms; }
+html.od-entrada main > *:nth-child(4) { animation-delay: 170ms; }
+html.od-entrada main > *:nth-child(5) { animation-delay: 220ms; }
+html.od-entrada main > *:nth-child(n+6) { animation-delay: 260ms; }
+html.od-entrada .heroi > * { animation: od-sobe 680ms var(--ease-out) both; }
+html.od-entrada .heroi > *:nth-child(2) { animation-delay: 90ms; }
+
+/* Cabeçalho: barra de progresso da leitura, guiada pela rolagem (sem script) */
+@supports (animation-timeline: scroll()) {
+  .topo::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--grad-accent); transform-origin: 0 50%; transform: scaleX(0); animation: od-progresso linear both; animation-timeline: scroll(root); pointer-events: none; }
+}
+
+/* Abertura das ferramentas: sobretítulo em selo, título com leve degradê de tinta */
+.heroi .sobretitulo { display: inline-flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; padding: 4px 12px 4px 10px; border-radius: 99px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--key-lit); color: var(--ink-2); font-size: 13px; font-weight: 550; }
+.heroi .sobretitulo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--grad-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent); flex: none; }
+.heroi h1 { background: linear-gradient(180deg, var(--ink) 35%, color-mix(in oklab, var(--ink) 58%, var(--paper))); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .06em; }
+.heroi h1 em { background: var(--grad-accent); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Painéis de abas e conteúdos que aparecem: entram com um passo curto */
+.painel:not([hidden]), [role="tabpanel"]:not([hidden]) { animation: od-sobe 380ms var(--ease-out) both; }
+.menu:not([hidden]) { transform-origin: top right; animation: od-menu 220ms var(--ease-out) both; }
+.gaveta:not([hidden]) { animation: od-gaveta 460ms var(--spring) both; border-left: 1px solid var(--line); }
+.veu:not([hidden]) { animation: od-esmaece 240ms var(--ease-out) both; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.gaveta { border-radius: 18px 0 0 18px; }
+
+/* Indicadores dos painéis: número em destaque, cartão que responde ao ponteiro, entrada com mola (classe dada por hub.js) */
+.kpi, .numero, .adv, .gcard, .placar > * { transition: transform var(--dur-short) var(--spring), box-shadow var(--dur-short) var(--ease-out), border-color var(--dur-micro) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.kpi:hover, .placar > *:hover { transform: translateY(-2px); }
+.numero:hover, .adv:hover { transform: translateY(-3px); }
+.numero, .adv { border-radius: var(--radius); }
+.numero:active, .adv:active { transform: translateY(-1px) scale(.99); }
+.kpi b, .kpi .v, .numero b, .selo .linha b { font-family: var(--serif); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.od-novo { animation: od-surge 520ms var(--spring) both; }
+.kpis > .od-novo:nth-child(2), .numeros > .od-novo:nth-child(2) { animation-delay: 40ms; }
+.kpis > .od-novo:nth-child(3), .numeros > .od-novo:nth-child(3) { animation-delay: 80ms; }
+.kpis > .od-novo:nth-child(4), .numeros > .od-novo:nth-child(4) { animation-delay: 120ms; }
+.kpis > .od-novo:nth-child(n+5), .numeros > .od-novo:nth-child(n+5) { animation-delay: 160ms; }
+.gcard .area canvas, canvas { transition: opacity var(--dur-short) var(--ease-out); }
+
+/* Filtros em pílula, botões pequenos e chips: pressionam e respondem */
+.pilula, .chip, .mini, .ativos button { transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-short) var(--spring), box-shadow var(--dur-short) var(--ease-out); }
+.pilula:hover, .chip:hover, .mini:hover { transform: translateY(-1px); }
+.pilula:active, .chip:active, .mini:active, .ativos button:active { transform: scale(.95); }
+.pilula[aria-pressed="true"], .chip[aria-pressed="true"] { box-shadow: 0 6px 16px -8px color-mix(in oklab, var(--ink) 60%, transparent); }
+
+/* Áreas de soltar arquivo */
+.zona { transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out), transform var(--dur-short) var(--spring); border-radius: var(--radius); }
+.zona:hover { border-color: color-mix(in oklab, var(--accent) 55%, var(--line-2)); background-color: color-mix(in oklab, var(--accent) 3%, var(--surface)); }
+.zona.sobre, .zona.over { border-color: var(--accent); box-shadow: var(--ring); transform: scale(1.01); background-color: color-mix(in oklab, var(--accent) 6%, var(--surface)); }
+
+/* Tabelas: a linha sob o ponteiro ganha um véu laranja muito leve (sem apagar as cores das células) */
+main tbody tr > td { transition: background-color 120ms var(--ease-out); }
+main tbody tr:hover > td:not(.papel td):not(.folha td) { background-image: linear-gradient(var(--glow), var(--glow)); }
+.rolagem { border-radius: var(--radius-key); }
+
+/* Mapas e figuras */
+.leaflet-container { border-radius: var(--radius-key); font-family: var(--sans); }
+.leaflet-bar a, .leaflet-control-layers { transition: background-color var(--dur-micro) var(--ease-out); }
+
+/* Ligações no texto */
+main p a:not(.btn):hover, main li a:not(.btn):hover { text-decoration-color: var(--accent); }
+
+/* Detalhes expansíveis */
+details > summary { cursor: pointer; transition: color var(--dur-micro) var(--ease-out); }
+details > summary:hover { color: var(--ink); }
+details[open] > *:not(summary) { animation: od-sobe 300ms var(--ease-out) both; }
+
+/* Barras de progresso nativas */
+progress { appearance: none; -webkit-appearance: none; height: 8px; border: 0; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--surface-3); border-radius: 99px; }
+progress::-webkit-progress-value { background: var(--grad-accent); border-radius: 99px; transition: width var(--dur-med) var(--ease-out); }
+progress::-moz-progress-bar { background: var(--grad-accent); border-radius: 99px; }
+
+/* Paleta de comandos (Ctrl+K): ir a qualquer ferramenta de qualquer página */
+.od-atalho { display: inline-flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 8px 0 12px; border: 1px solid var(--line); border-radius: var(--radius-key); background: var(--surface); color: var(--ink-3); font: 500 14px var(--sans); cursor: pointer; box-shadow: var(--key-lit); transition: border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), transform var(--dur-short) var(--spring); }
+.od-atalho:hover { border-color: var(--line-2); color: var(--ink); transform: translateY(-1px); }
+.od-atalho kbd { font: 500 11.5px var(--mono); padding: 2px 6px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-3); }
+@media (max-width: 640px) { .od-atalho span, .od-atalho kbd { display: none; } .od-atalho { width: 38px; padding: 0; justify-content: center; } }
+.od-paleta-fundo { position: fixed; inset: 0; z-index: 600; background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: flex; justify-content: center; align-items: flex-start; padding: 12vh 12px 12px; animation: od-esmaece 180ms var(--ease-out) both; }
+.od-paleta { width: min(640px, 100%); background: var(--surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--line-2), var(--shadow-lift); overflow: hidden; animation: od-janela 320ms var(--spring) both; }
+.od-paleta input { border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important; box-shadow: none !important; min-height: 58px; padding: 0 20px !important; font-size: 17px !important; background: transparent !important; }
+.od-paleta ul { list-style: none; margin: 0; padding: 8px; max-height: min(56vh, 460px); overflow-y: auto; }
+.od-paleta li a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; text-decoration: none; color: var(--ink); transition: background-color 80ms linear; }
+.od-paleta li a .n { font: 500 12px var(--mono); color: var(--ink-3); text-align: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px; padding: 3px 0; }
+.od-paleta li a .t { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.od-paleta li a .c { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
+.od-paleta li a[aria-selected="true"] { background: var(--accent-soft); }
+.od-paleta li a[aria-selected="true"] .n { border-color: color-mix(in oklab, var(--accent) 50%, var(--line)); color: var(--ink); }
+.od-paleta .vazio { padding: 22px; text-align: center; color: var(--ink-3); font-size: 14px; }
+.od-paleta .pe { display: flex; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); background: var(--surface-2); }
+.od-paleta .pe kbd { font: 500 11px var(--mono); padding: 1px 5px; border: 1px solid var(--line-2); border-radius: 5px; background: var(--surface); }
+
+@media print {
+  .topo::after, .od-atalho { display: none !important; }
+  .heroi h1, .heroi h1 em { background: none !important; color: inherit !important; }
+  html.od-entrada main > *, .od-novo, .painel, [role="tabpanel"] { animation: none !important; opacity: 1 !important; transform: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.od-entrada main > *, html.od-entrada .heroi > *, .od-novo, .painel, [role="tabpanel"], .gaveta, .menu { animation: none !important; }
+  .topo::after { display: none; }
+}

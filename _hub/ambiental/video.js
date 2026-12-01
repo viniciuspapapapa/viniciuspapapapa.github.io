@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const $ = s => document.querySelector(s), G = () => window.AMB;
-  const FPS = 30, TILE = 256, FONTE = "'Red Hat Text', 'Segoe UI', Arial, sans-serif";
+  const FPS = 30, TILE = 256, FONTE = "'Inter', 'Segoe UI', Arial, sans-serif";
   const URLS = { ruas: (z, x, y) => "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png", sat: (z, x, y) => "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/" + z + "/" + y + "/" + x };
   const ATRIB = { ruas: "Mapa © colaboradores do OpenStreetMap", sat: "Imagem © Esri, Maxar, Earthstar Geographics" };
   function lib(url, cdn, ok) { if (ok()) return Promise.resolve(); return new Promise((res, rej) => { const t = i => { const u = [new URL(url, location.href).href, cdn][i]; if (!u) return rej(new Error("Não foi possível carregar o gerador de vídeo.")); const s = document.createElement("script"); s.src = u; s.onload = () => ok() ? res() : t(i + 1); s.onerror = () => { s.remove(); t(i + 1); }; document.head.appendChild(s); }; t(0); }); }
@@ -160,7 +160,7 @@
     try {
       barra(0.01, "Preparando o roteiro do vídeo…"); await espera(20);
       const pl = planejar(); cv.width = pl.W; cv.height = pl.H; const ctx = cv.getContext("2d", { alpha: false });
-      try { await document.fonts.load("600 20px 'Red Hat Text'"); } catch (e) { /* fontes do sistema */ }
+      try { await document.fonts.load("600 20px 'Inter'"); } catch (e) { /* fontes do sistema */ }
       await baixarBlocos(pl, CACHE); if (CANCELAR) throw new Error("cancelado");
       const cod = await codecH264(pl.W, pl.H), t0 = performance.now();
       const res = cod ? await gerarWebCodecs(pl, cv, ctx, CACHE, cod) : await gerarTempoReal(pl, cv, ctx, CACHE);

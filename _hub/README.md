@@ -23,7 +23,9 @@ Edite sempre os arquivos em `_hub/`; não edite `hub/`, que é sobrescrita a cad
 _hub/  (publicada cifrada em hub/)
   index.html                  Página inicial do HUB (catálogo de ferramentas)
   login/index.html            Página de login (pública)
-  assets/hub.css, hub.js      Identidade visual TPC, tema claro/escuro, utilidades
+  assets/hub.css, hub.js      Sistema visual 3.0 (grafite, pedra e laranja TPC), tema claro/escuro, utilidades,
+                              movimento dos painéis, padrão dos gráficos e busca rápida Ctrl+K
+  assets/movimento.css        Camada de movimento e acabamento, carregada depois do estilo de cada página
   assets/tpc-cabecalho.png    Timbrado usado nos documentos Word; tpc-barra.png, barra amarela do rodapé
   dados/
     legislacao.js             CPP 158 a 158-F, 6º, 157, 159, 169-170, 245; CF; SV 14; Marco Civil; Leis 11.343 e 9.296; normas técnicas
