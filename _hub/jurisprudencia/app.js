@@ -1,6 +1,6 @@
 /* Pesquisa de jurisprudência: base oficial local (acervo Advocacia Aberta, cifrado no ramo bases-publicas, buscado no
-   navegador pelo motor da Pesquisa doutrinária) e busca ao vivo nos tribunais pelo serviço sherlock-tpc (/juris/busca,
-   método Garimpo-Jurídico). Citação pronta, seleção e exportação em Word. */
+   navegador pelo motor da Pesquisa doutrinária) e busca ao vivo nos portais oficiais dos tribunais pelo agente Claude
+   (agente.js). Citação pronta, seleção e exportação em Word. */
 (function () {
   "use strict";
   const $ = s => document.querySelector(s), esc = s => window.HUB.esc(s), P = window.TPC_PECA;
@@ -70,15 +70,14 @@
     })().catch(e => { $("#resLocalInfo").textContent = e.message || String(e); }));
     else $("#resLocalInfo").textContent = E.pronto ? "Nenhuma coleção marcada." : "A base local ainda está carregando.";
     if (tribs.length) tarefas.push((async () => {
-      const h = { "Content-Type": "application/json" }; if (CFG.token) h["X-App-Token"] = CFG.token;
-      /* o buscador dos tribunais não entende os operadores: recebe os termos e traz mais acórdãos, que a página
-         confere contra a expressão completa antes de mostrar */
-      const fl = []; (function f(n) { if (!n) return; if (n.tipo === "folha") fl.push(n.frase ? '"' + n.rot + '"' : n.rot.replace(/[$*]+$/, "")); else if (n.tipo === "nao") f(n.a); else { f(n.a); f(n.b); } })(E.arvore);
-      const r = await fetch(SERV + "/juris/busca", { method: "POST", headers: h, body: JSON.stringify({ q: fl.join(" ") || q, tribunais: tribs, limite: 30, de: $("#de").value || undefined, ate: $("#ate").value || undefined }) });
-      const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.erro || "Serviço indisponível (HTTP " + r.status + ").");
-      E.vivo = d.resultados || []; E.vivoTodos = false;
+      /* busca ao vivo pelo agente (agente.js): o Claude pesquisa nos portais oficiais dos tribunais e a página confere
+         os acórdãos devolvidos contra a expressão completa antes de mostrar */
+      if (!window.JURIS_AGENTE) throw new Error("O agente de pesquisa ainda está carregando; tente de novo em instantes.");
+      $("#resVivoInfo").textContent = "O agente está pesquisando nos portais oficiais dos tribunais; costuma levar de um a três minutos.";
+      E.vivo = await window.JURIS_AGENTE.buscar({ expressao: q, descricao: MM.descrever(E.arvore), tribunais: tribs, limite: +$("#limite").value, de: $("#de").value || "", ate: $("#ate").value || "", progresso: m => { $("#resVivoInfo").textContent = m; } });
+      E.vivoTodos = false;
       desenharVivo();
-    })().catch(e => { $("#resVivoInfo").textContent = e.message || String(e); }));
+    })().catch(e => { $("#resVivoInfo").textContent = (e && e.status === 401 ? "A chave da API da Anthropic foi recusada; confira a chave informada." : e && e.status === 429 ? "Limite de uso da API da Anthropic atingido; aguarde um minuto e tente de novo." : "") || "Não foi possível concluir a busca pelo agente: " + (e && e.message || e); }));
     else $("#resVivoInfo").textContent = "Nenhum tribunal marcado.";
     await Promise.all(tarefas); prog("", null); $("#buscar").disabled = false;
   }
@@ -145,7 +144,7 @@
     E.vivo.forEach(t => {
       const brutos = [];
       t.qualificados.forEach(q => brutos.push({ origem: "vivo", grupo: t.nome, titulo: (q.tipo.charAt(0).toUpperCase() + q.tipo.slice(1)) + (q.numero ? " " + q.numero : "") + " (" + t.tribunal.toUpperCase() + ")", det: [q.titulo, q.situacao].filter(Boolean).join(" · "), data: "", url: q.link, texto: q.ementa, tribunal: t.tribunal }));
-      t.acordaos.forEach(a => brutos.push({ origem: "vivo", grupo: t.nome, titulo: a.numero + " (" + t.tribunal.toUpperCase() + ")", det: [a.orgao, a.relator && "Rel. " + a.relator, a.publicacao && "publicado em " + a.publicacao].filter(Boolean).join(" · "), data: a.julgamento, url: a.link, consulta: a.consulta, texto: a.ementa, tribunal: t.tribunal, numero: a.numero, orgao: a.orgao, relator: a.relator, julgamento: a.julgamento }));
+      t.acordaos.forEach(a => brutos.push({ origem: "vivo", grupo: t.nome, titulo: a.numero + " (" + t.tribunal.toUpperCase() + ")", det: [a.orgao, a.relator && "Rel. " + a.relator, a.publicacao && "publicado em " + a.publicacao, a.conferencia].filter(Boolean).join(" · "), data: a.julgamento, url: a.link, consulta: a.consulta, texto: a.ementa, tribunal: t.tribunal, numero: a.numero, orgao: a.orgao, relator: a.relator, julgamento: a.julgamento }));
       let mostrados = 0;
       for (const it of brutos) {
         total++; const c = MM.conferir(E.arvore, it.texto); it.marcas = c.marcas; it.achados = c.achados; it.atende = c.ok;
@@ -153,11 +152,12 @@
         if (c.ok ? mostrados < lim : E.vivoTodos) { lista.push(it); if (c.ok) mostrados++; } else if (!c.ok) ocultos++;
       }
       if (t.erro) lista.push({ origem: "vivo", grupo: t.nome, erro: t.erro });
+      else if (t.aviso) lista.push({ origem: "vivo", grupo: t.nome, aviso: t.aviso });
     });
     E.vivoLista = lista;
     const grupos = new Map(); lista.forEach((it, i) => { if (!grupos.has(it.grupo)) grupos.set(it.grupo, []); grupos.get(it.grupo).push([it, i]); });
-    $("#resVivoInfo").innerHTML = "<b>" + atendem + " de " + total + "</b> acórdãos trazidos pelos tribunais atendem à expressão " + esc(MM.descrever(E.arvore)) + "." + (ocultos ? ' <button type="button" class="link" id="verTodos">Mostrar também os ' + ocultos + " que não atendem</button>" : E.vivoTodos && total > atendem ? ' <button type="button" class="link" id="verTodos">Ocultar os que não atendem</button>' : "") + " Fonte não oficial: confira o inteiro teor no portal do tribunal.";
-    $("#resVivo").innerHTML = [...grupos].map(([g, l]) => '<div class="grupo"><h3>' + esc(g) + "</h3>" + l.map(([it, i]) => it.erro ? '<p class="aviso">Sem resposta deste tribunal: ' + esc(it.erro) + "</p>" : item(it, "V" + i)).join("") + "</div>").join("") || '<p class="pequeno mudo">Nenhum acórdão trazido pelos tribunais contém todos os termos. Tente a mesma expressão com ou, truncamento ($) ou menos termos.</p>';
+    $("#resVivoInfo").innerHTML = "<b>" + atendem + " de " + total + "</b> acórdãos trazidos pelo agente atendem à expressão " + esc(MM.descrever(E.arvore)) + "." + (ocultos ? ' <button type="button" class="link" id="verTodos">Mostrar também os ' + ocultos + " que não atendem</button>" : E.vivoTodos && total > atendem ? ' <button type="button" class="link" id="verTodos">Ocultar os que não atendem</button>' : "") + " Localizados pelo agente nos portais oficiais: confira o inteiro teor antes de citar.";
+    $("#resVivo").innerHTML = [...grupos].map(([g, l]) => '<div class="grupo"><h3>' + esc(g) + "</h3>" + l.map(([it, i]) => it.erro ? '<p class="aviso">Sem resposta deste tribunal: ' + esc(it.erro) + "</p>" : it.aviso ? '<p class="pequeno mudo">' + esc(it.aviso) + "</p>" : item(it, "V" + i)).join("") + "</div>").join("") || '<p class="pequeno mudo">Nenhum acórdão trazido pelo agente contém todos os termos. Tente a mesma expressão com ou, truncamento ($) ou menos termos.</p>';
     const vt = $("#verTodos"); if (vt) vt.onclick = () => { E.vivoTodos = !E.vivoTodos; desenharVivo(); };
   }
   const itemDe = k => k[0] === "L" ? E.local[+k.slice(1)] : E.vivoLista[+k.slice(1)];

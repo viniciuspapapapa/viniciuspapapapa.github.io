@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Organizador do WhatsApp · HUB TPC</title>
+<meta name="description" content="Leitura da conversa exportada do WhatsApp com mídia: mensagens, fotos, áudios, vídeos e documentos em ordem cronológica, com transcrição local, OCR, análise opcional pelo Claude e entregas em Word, ZIP, PDF e Excel.">
+<meta name="theme-color" content="#f6f6f4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Inter+Tight:wght@500..800&family=JetBrains+Mono:wght@400..600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/hub.css">
+<style>
+  [hidden] { display: none !important; }
+  .heroi { padding: 34px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .chips span { font-size: 13px; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-3); color: var(--ink-2); }
+  .bloco { padding: 18px; margin-bottom: 14px; }
+  .bloco > h2 { font-size: 22px; margin-bottom: 4px; }
+  .zona { display: grid; place-items: center; gap: 4px; text-align: center; border: 1.5px dashed var(--line-2); border-radius: var(--radius); padding: 30px 16px; cursor: pointer; background: var(--surface); margin-top: 10px; }
+  .zona.sobre { border-color: var(--accent); background: var(--surface-2); }
+  .zona b { font-size: 16px; }
+  .opcoes { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; margin-top: 12px; }
+  .opcoes .campo { min-width: 240px; }
+  .barra { height: 6px; background: var(--surface-3); border-radius: 99px; overflow: hidden; margin-top: 12px; }
+  .barra i { display: block; height: 100%; width: 0; background: var(--grad-accent); transition: width .3s; }
+  .estado { font-size: 14px; margin: 8px 0 0; color: var(--ink-2); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 10px; margin: 6px 0 4px; }
+  .kpi { background: var(--surface-2); border-radius: var(--radius-key); padding: 10px 12px; }
+  .kpi small { display: block; color: var(--ink-3); font-size: 12.5px; } .kpi b { font-size: 20px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 14px 0 6px; }
+  .filtros .campo { margin: 0; min-width: 170px; }
+  .filtros input[type=search] { min-width: 240px; }
+  .tipos { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+  .tipos button { border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2); border-radius: 99px; padding: 4px 12px; cursor: pointer; font: 500 13px var(--sans); }
+  .tipos button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .dia { position: sticky; top: 62px; z-index: 5; background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); padding: 8px 2px; margin: 18px 0 6px; border-bottom: 1px solid var(--line); font-family: var(--serif); font-weight: 650; font-size: 16px; display: flex; justify-content: space-between; gap: 10px; }
+  .dia small { font: 500 12.5px var(--sans); color: var(--ink-3); }
+  .it { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .it .h { font: 500 13px var(--mono); color: var(--ink-3); padding-top: 2px; }
+  .it .cab { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+  .it .autor { font-weight: 650; font-size: 14px; }
+  .it .txt { white-space: pre-wrap; font-size: 14.5px; margin-top: 3px; overflow-wrap: anywhere; }
+  .it .ext { font-size: 13.5px; color: var(--ink-2); white-space: pre-wrap; margin-top: 6px; background: var(--surface-2); border-radius: 8px; padding: 8px 10px; max-height: 9.5em; overflow: hidden; position: relative; }
+  .it .ext.aberto { max-height: none; }
+  .it .ext b { color: var(--ink); font-weight: 600; }
+  .it .acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+  .it img.mini { max-width: min(320px, 100%); max-height: 240px; border-radius: 10px; margin-top: 6px; display: block; cursor: zoom-in; box-shadow: 0 0 0 1px var(--line); }
+  .it video { max-width: min(420px, 100%); max-height: 300px; border-radius: 10px; margin-top: 6px; display: block; background: #000; }
+  .it audio { margin-top: 6px; width: min(420px, 100%); }
+  .it.sistema .txt, .it.apagada .txt, .it.oculta .txt { color: var(--ink-3); font-style: italic; }
+  .etq { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--surface-3); color: var(--ink-2); }
+  .etq.doc { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  .etq.pend { background: var(--warn-bg); color: var(--warn); }
+  .etq.erro { background: var(--bad-bg); color: var(--bad); }
+  .etq.cat { background: var(--info-bg); color: var(--info); }
+  .mini-btn { border: 1px solid var(--line-2); background: var(--surface); border-radius: 6px; font: 500 12.5px var(--sans); padding: 3px 9px; cursor: pointer; color: var(--ink); text-decoration: none; }
+  .mini-btn:hover { border-color: var(--ink); }
+  .galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+  .galeria figure { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .galeria img { width: 100%; height: 130px; object-fit: cover; display: block; cursor: zoom-in; }
+  .galeria figcaption { font-size: 12px; padding: 6px 8px; color: var(--ink-2); }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.t th { text-align: left; color: var(--ink-3); font-weight: 500; border-bottom: 1px solid var(--line-2); padding: 6px; }
+  table.t td { border-bottom: 1px solid var(--line); padding: 6px; vertical-align: top; }
+  .entregas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 10px; }
+  .entregas .card { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .entregas .card p { margin: 0; font-size: 14px; color: var(--ink-2); flex: 1; }
+  .analise h3 { font-size: 17px; margin: 16px 0 6px; }
+  .analise p, .analise li { font-size: 14.5px; line-height: 1.6; }
+  .aviso { border-left: 3px solid var(--warn); background: var(--warn-bg); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: 14px; margin: 8px 0; }
+  .lupa { position: fixed; inset: 0; z-index: 650; background: var(--scrim); display: grid; place-items: center; padding: 20px; cursor: zoom-out; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .lupa img { max-width: 96vw; max-height: 92vh; border-radius: 10px; box-shadow: var(--shadow-lift); }
+  @media (max-width: 560px) { .it { grid-template-columns: minmax(0, 1fr); gap: 2px; } .dia { top: 60px; } }
+</style>
+<link rel="stylesheet" href="../assets/movimento.css">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <a class="marca" href="../" aria-label="HUB TPC, página inicial"><span class="marca-tpc">TPC</span><span class="marca-txt"><b>HUB</b> Criminal</span></a>
+    <nav class="migalha" aria-label="Você está em"><span>/</span><span>Organizador do WhatsApp</span></nav>
+    <div class="espaco"></div>
+    <button class="btn-icone" type="button" onclick="HUB.alternarTema()" aria-label="Alternar tema claro ou escuro" title="Tema"><span data-tema-icone>☾</span></button>
+  </div>
+</header>
+<div class="faixa"></div>
+
+<main class="wrap">
+  <section class="heroi">
+    <div class="sobretitulo">Ferramenta 32 · Documentos</div>
+    <h1>Organizador do WhatsApp</h1>
+    <p class="lead">Leitura da conversa exportada do WhatsApp com toda a mídia enviada pelo cliente: mensagens, fotos, áudios, vídeos e documentos postos em ordem cronológica, com os áudios e vídeos transcritos e o texto das fotos e dos documentos extraído no próprio computador, análise opcional pelo Claude e entregas em Word, ZIP organizado, PDF único e planilha.</p>
+    <div class="chips"><span>Exportar conversa com mídia</span><span>Android e iPhone</span><span>Transcrição local (Whisper)</span><span>OCR em português</span></div>
+  </section>
+
+  <section class="secao" style="padding-top:18px">
+    <div class="card bloco">
+      <h2>1. Conversa exportada</h2>
+      <p class="pequeno mudo" style="margin:0">No WhatsApp, abra a conversa, toque no nome do contato, escolha <b>Exportar conversa</b> e <b>Anexar mídia</b>; envie o arquivo .zip para o computador e solte-o abaixo. Se o .zip já foi descompactado, selecione juntos o arquivo de texto da conversa e todos os arquivos de mídia.</p>
+      <div class="zona" id="zona" tabindex="0" role="button" aria-label="Escolher a exportação da conversa">
+        <b>Solte aqui o .zip da conversa exportada</b>
+        <span class="pequeno mudo">ou clique para escolher (o .zip, ou o texto da conversa com as mídias)</span>
+      </div>
+      <input type="file" id="arq" multiple hidden accept=".zip,.txt,image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.vcf,.opus,.ogg,.webp">
+      <div class="opcoes">
+        <label class="check"><input type="checkbox" id="optTranscrever" checked> Transcrever áudios e vídeos</label>
+        <label class="campo">Modelo de transcrição<select id="modeloAsr"><option value="onnx-community/whisper-base">Whisper base (rápido, cerca de 80 MB)</option><option value="onnx-community/whisper-small">Whisper small (mais preciso, cerca de 250 MB)</option></select></label>
+        <label class="check"><input type="checkbox" id="optOcr" checked> Ler o texto das fotos (OCR)</label>
+        <label class="check"><input type="checkbox" id="optDocs" checked> Ler o texto dos documentos</label>
+      </div>
+      <div class="barra" id="barra" hidden><i></i></div>
+      <p class="estado" id="estado"></p>
+    </div>
+
+    <div id="resultado" hidden>
+      <div class="card bloco">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:end">
+          <div><h2 id="titConversa" style="margin:0">Conversa</h2><p class="pequeno mudo" id="subConversa" style="margin:2px 0 0"></p></div>
+          <label class="campo" style="min-width:260px">Identificação nas entregas<input type="text" id="identificacao" placeholder="Ex.: Cliente Fulano, caso X"></label>
+        </div>
+        <div class="kpis" id="kpis"></div>
+        <div class="abas" role="tablist" id="abas">
+          <button class="aba" type="button" role="tab" data-aba="cron" aria-selected="true">Cronologia</button>
+          <button class="aba" type="button" role="tab" data-aba="docs" aria-selected="false">Documentos e mídias</button>
+          <button class="aba" type="button" role="tab" data-aba="ia" aria-selected="false">Análise pelo Claude</button>
+          <button class="aba" type="button" role="tab" data-aba="entregas" aria-selected="false">Entregas</button>
+        </div>
+
+        <div class="painel" id="p-cron" role="tabpanel">
+          <div class="filtros">
+            <label class="campo">Buscar no texto<input type="search" id="busca" placeholder="Palavra, nome, valor…"></label>
+            <label class="campo">Autor<select id="fAutor"><option value="">Todos</option></select></label>
+            <label class="campo">De<input type="date" id="fDe"></label>
+            <label class="campo">Até<input type="date" id="fAte"></label>
+          </div>
+          <div class="tipos" id="tipos"></div>
+          <p class="pequeno mudo" id="contagem" style="margin:0"></p>
+          <div id="lista"></div>
+        </div>
+
+        <div class="painel" id="p-docs" role="tabpanel" hidden>
+          <p class="pequeno mudo" style="margin:12px 0 0">Cada arquivo recebe o número de documento usado no Word, no PDF único, no ZIP e na planilha, na ordem em que foi enviado.</p>
+          <div id="docs"></div>
+        </div>
+
+        <div class="painel analise" id="p-ia" role="tabpanel" hidden>
+          <p class="pequeno mudo" style="margin:12px 0 8px">O Claude lê as mensagens, as transcrições e os textos extraídos e devolve o resumo dos fatos, a cronologia dos fatos narrados (pela data em que aconteceram, não pela data de envio), a classificação de cada documento, os pontos relevantes e as pendências a pedir ao cliente. Vão à Anthropic apenas esses textos e, se marcado, miniaturas das fotos; os arquivos originais não saem do computador.</p>
+          <div class="grade g4">
+            <label class="campo" style="grid-column:span 2">Chave da API da Anthropic<input type="password" id="chave" autocomplete="off" placeholder="sk-ant-..."></label>
+            <label class="campo">Modelo<select id="modelo"><option value="claude-opus-5-5">Claude Opus 5.5 (mais criterioso)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (rápido)</option></select></label>
+            <label class="check" style="align-self:end;font-size:14px"><input type="checkbox" id="lembrarChave"> Lembrar a chave neste navegador</label>
+          </div>
+          <div class="linha-btns" style="margin-top:10px">
+            <button type="button" class="btn" id="analisar">Analisar com o Claude</button>
+            <label class="check" style="font-size:14px"><input type="checkbox" id="enviarFotos"> Enviar miniaturas das fotos para classificação (até 40)</label>
+          </div>
+          <p class="estado" id="iaEstado"></p>
+          <div id="analise"></div>
+        </div>
+
+        <div class="painel" id="p-entregas" role="tabpanel" hidden>
+          <div class="aviso" id="avisoPend" hidden></div>
+          <div class="entregas">
+            <div class="card"><h3>Relatório Word</h3><p>Cronologia completa no padrão TPC: cada mensagem e documento por data e hora, com as transcrições, os textos extraídos, as miniaturas das fotos e, se houver, a análise do Claude.</p><button type="button" class="btn" data-entrega="word">Gerar o Word</button></div>
+            <div class="card"><h3>ZIP organizado</h3><p>Pastas por tipo (áudios, fotos, vídeos, documentos), arquivos renomeados com data, hora, tipo e autor, transcrições em texto ao lado de cada áudio, a conversa organizada e o índice.</p><button type="button" class="btn" data-entrega="zip">Gerar o ZIP</button></div>
+            <div class="card"><h3>PDF único</h3><p>A conversa em ordem cronológica e, depois, cada documento, foto, áudio e vídeo com a capa institucional numerada, as transcrições e os textos anexados.</p><button type="button" class="btn" data-entrega="pdf">Gerar o PDF</button></div>
+            <div class="card"><h3>Planilha índice</h3><p>Uma linha por item: número do documento, data, hora, autor, tipo, arquivo, duração, legenda, texto extraído ou transcrição e classificação.</p><button type="button" class="btn" data-entrega="xlsx">Gerar a planilha</button></div>
+          </div>
+          <p class="estado" id="entEstado"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card bloco">
+      <details class="cfg"><summary>Sigilo, fontes e limites</summary>
+        <p class="pequeno" style="margin-top:10px">Tudo é lido no próprio navegador: o .zip não é enviado a nenhum servidor e nada fica guardado depois que a página é fechada. A transcrição usa o modelo aberto Whisper (OpenAI, licença MIT) pela biblioteca Transformers.js; o modelo é baixado uma única vez do Hugging Face e roda no computador, sem enviar a voz do cliente a terceiros. O OCR usa o Tesseract em português. A análise pelo Claude é opcional e só envia os textos já extraídos.</p>
+        <p class="pequeno">A data e a hora de cada item são as registradas pelo WhatsApp no envio; a data dos fatos narrados pode ser outra, e a análise do Claude a separa. Transcrições automáticas podem conter erros de nomes, números e termos técnicos: confira o áudio antes de citar trecho em peça. Arquivos HEIC e alguns formatos de áudio antigos podem não abrir no navegador; eles seguem no ZIP organizado.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="wrap"><b>TPC ADVOGADOS</b> · HUB. Conversa e mídias lidas no navegador; transcrição local com Whisper (Transformers.js) e OCR com Tesseract.</div>
+</footer>
+<script src="../vendor/jszip/jszip.min.js"></script>
+<script src="../assets/hub.js"></script>
+<script src="../assets/peca.js"></script>
+<script src="../pdf/nucleo.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+<script src="../organizador/capa.js"></script>
+<script src="leitor.js"></script>
+<script src="transcricao.js"></script>
+<script src="app.js"></script>
+<script src="entregas.js"></script>
+<script type="module" src="ia.js"></script>
+</body>
+</html>
