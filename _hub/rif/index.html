@@ -7,44 +7,44 @@
 <meta name="description" content="Análise defensiva de Relatórios de Inteligência Financeira (COAF): reconciliação de valores, dupla contagem, comunicações automáticas, inconsistências, controle de legalidade (Temas 990 e 1.404) e confronto com o relatório policial.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Inter+Tight:wght@500..800&family=JetBrains+Mono:wght@400..600&display=swap" rel="stylesheet">
 <style>
 :root{
   /* Hallmark · checked: 2026-11-09 · genre: modern-minimal · theme: Furrow (by request) · shape: app screen · modes: light+dark · built: the project · redesign: restyle · v2.0.0 */
-  --bg:oklch(96% 0.011 85); --panel:oklch(99.5% 0.005 85); --panel2:oklch(97.6% 0.009 85); --line:oklch(88% 0.013 85); --line2:oklch(76% 0.016 85);
-  --fg:oklch(18% 0.006 60); --fg2:oklch(36% 0.009 60); --fg3:oklch(46% 0.012 60);
-  --accent:oklch(70% 0.19 40); --accent-ink:oklch(18% 0.006 60); --accent-bg:oklch(91% 0.05 50); --accent-fg:oklch(18% 0.006 60); --focus:oklch(60% 0.19 40);
+  --bg:oklch(97.4% 0.004 80); --panel:oklch(99.7% 0.002 80); --panel2:oklch(96.6% 0.004 80); --line:oklch(91.5% 0.005 80); --line2:oklch(84% 0.007 80);
+  --fg:oklch(21% 0.006 265); --fg2:oklch(37% 0.008 265); --fg3:oklch(50% 0.01 265);
+  --accent:oklch(66% 0.19 40); --accent-ink:oklch(18% 0.006 60); --accent-bg:oklch(94.5% 0.035 50); --accent-fg:oklch(18% 0.006 60); --focus:oklch(64% 0.19 40);
   --in:oklch(45% 0.11 150); --out:oklch(47% 0.16 28); --warn:oklch(47% 0.11 70); --info:oklch(43% 0.07 232); --fav:oklch(45% 0.11 150); --fav-bg:oklch(92% 0.04 150);
   --crit-bg:oklch(92.5% 0.035 28); --crit-fg:oklch(42% 0.15 28); --high-bg:oklch(91% 0.05 50); --high-fg:oklch(42% 0.12 45); --mod-bg:oklch(92.5% 0.025 232); --mod-fg:oklch(40% 0.07 232);
   --c-titular:oklch(43% 0.07 232); --c-contra:oklch(62% 0.014 70); --c-alerta:oklch(52% 0.17 32);
-  --title:oklch(18% 0.006 60); --title-fg:oklch(97% 0.008 85); --chrome:oklch(25% 0.008 60); --chrome-fg:oklch(86% 0.01 85);
-  --scrim:oklch(18% 0.006 60 / .55); --sh-pop:0 1px 1px oklch(18% 0.006 60 / .1), 0 24px 44px -20px oklch(18% 0.006 60 / .42);
-  --mono:'Red Hat Mono',ui-monospace,Consolas,monospace; --sans:'Red Hat Text',system-ui,-apple-system,'Segoe UI',sans-serif; --serif:'Red Hat Display','Red Hat Text',system-ui,sans-serif;
+  --title:oklch(19% 0.006 265); --title-fg:oklch(97% 0.003 265); --chrome:oklch(24% 0.007 265); --chrome-fg:oklch(86% 0.005 265);
+  --scrim:oklch(18% 0.01 265 / .42); --sh-pop:0 1px 1px oklch(18% 0.006 60 / .1), 0 24px 44px -20px oklch(18% 0.006 60 / .42);
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace; --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --serif:'Inter Tight','Inter',system-ui,sans-serif;
   --doc-paper:oklch(100% 0 0); --doc-ink:oklch(21% 0 0); --doc-ink-2:oklch(35% 0 0); --doc-muted:oklch(46% 0.02 250); --doc-rule:oklch(85% 0.01 250); --doc-head:oklch(95.5% 0.008 250); --doc-mark:oklch(92% 0.12 105); --doc-stone:oklch(81% 0.01 80); --doc-esp:oklch(95% 0.08 95); --doc-esp-ink:oklch(28% 0.05 85); --doc-fav:oklch(92% 0.05 150); --doc-fav-ink:oklch(30% 0.06 150);
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:oklch(16% 0.011 85); --panel:oklch(20% 0.011 85); --panel2:oklch(23% 0.012 85); --line:oklch(30% 0.012 85); --line2:oklch(42% 0.014 85);
-    --fg:oklch(94% 0.01 85); --fg2:oklch(82% 0.011 85); --fg3:oklch(68% 0.013 85);
-    --accent:oklch(76% 0.16 42); --accent-ink:oklch(18% 0.006 60); --accent-bg:oklch(32% 0.06 45); --accent-fg:oklch(92% 0.04 50); --focus:oklch(76% 0.16 42);
+    --bg:oklch(14.6% 0.005 265); --panel:oklch(18.6% 0.006 265); --panel2:oklch(21.6% 0.007 265); --line:oklch(26.5% 0.007 265); --line2:oklch(35% 0.008 265);
+    --fg:oklch(96.5% 0.003 265); --fg2:oklch(84% 0.006 265); --fg3:oklch(69% 0.008 265);
+    --accent:oklch(72% 0.17 45); --accent-ink:oklch(18% 0.006 60); --accent-bg:oklch(30% 0.065 45); --accent-fg:oklch(92% 0.04 50); --focus:oklch(74% 0.16 45);
     --in:oklch(78% 0.11 150); --out:oklch(78% 0.12 28); --warn:oklch(82% 0.11 80); --info:oklch(80% 0.07 232); --fav:oklch(78% 0.11 150); --fav-bg:oklch(28% 0.045 150);
     --crit-bg:oklch(29% 0.06 28); --crit-fg:oklch(84% 0.08 28); --high-bg:oklch(30% 0.06 50); --high-fg:oklch(84% 0.08 50); --mod-bg:oklch(28% 0.04 232); --mod-fg:oklch(84% 0.05 232);
     --c-titular:oklch(76% 0.07 232); --c-contra:oklch(55% 0.014 70); --c-alerta:oklch(76% 0.13 32);
-    --title:oklch(12% 0.008 60); --title-fg:oklch(94% 0.01 85); --chrome:oklch(19% 0.01 60); --chrome-fg:oklch(82% 0.011 85);
-    --scrim:oklch(8% 0.006 60 / .7); --sh-pop:0 0 0 1px var(--line2);
+    --title:oklch(11% 0.005 265); --title-fg:oklch(96% 0.003 265); --chrome:oklch(17% 0.006 265); --chrome-fg:oklch(84% 0.006 265);
+    --scrim:oklch(5% 0.005 265 / .62); --sh-pop:0 0 0 1px var(--line2);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:oklch(16% 0.011 85); --panel:oklch(20% 0.011 85); --panel2:oklch(23% 0.012 85); --line:oklch(30% 0.012 85); --line2:oklch(42% 0.014 85);
-    --fg:oklch(94% 0.01 85); --fg2:oklch(82% 0.011 85); --fg3:oklch(68% 0.013 85);
-    --accent:oklch(76% 0.16 42); --accent-ink:oklch(18% 0.006 60); --accent-bg:oklch(32% 0.06 45); --accent-fg:oklch(92% 0.04 50); --focus:oklch(76% 0.16 42);
+  --bg:oklch(14.6% 0.005 265); --panel:oklch(18.6% 0.006 265); --panel2:oklch(21.6% 0.007 265); --line:oklch(26.5% 0.007 265); --line2:oklch(35% 0.008 265);
+    --fg:oklch(96.5% 0.003 265); --fg2:oklch(84% 0.006 265); --fg3:oklch(69% 0.008 265);
+    --accent:oklch(72% 0.17 45); --accent-ink:oklch(18% 0.006 60); --accent-bg:oklch(30% 0.065 45); --accent-fg:oklch(92% 0.04 50); --focus:oklch(74% 0.16 45);
     --in:oklch(78% 0.11 150); --out:oklch(78% 0.12 28); --warn:oklch(82% 0.11 80); --info:oklch(80% 0.07 232); --fav:oklch(78% 0.11 150); --fav-bg:oklch(28% 0.045 150);
     --crit-bg:oklch(29% 0.06 28); --crit-fg:oklch(84% 0.08 28); --high-bg:oklch(30% 0.06 50); --high-fg:oklch(84% 0.08 50); --mod-bg:oklch(28% 0.04 232); --mod-fg:oklch(84% 0.05 232);
     --c-titular:oklch(76% 0.07 232); --c-contra:oklch(55% 0.014 70); --c-alerta:oklch(76% 0.13 32);
-    --title:oklch(12% 0.008 60); --title-fg:oklch(94% 0.01 85); --chrome:oklch(19% 0.01 60); --chrome-fg:oklch(82% 0.011 85);
-    --scrim:oklch(8% 0.006 60 / .7); --sh-pop:0 0 0 1px var(--line2);
+    --title:oklch(11% 0.005 265); --title-fg:oklch(96% 0.003 265); --chrome:oklch(17% 0.006 265); --chrome-fg:oklch(84% 0.006 265);
+    --scrim:oklch(5% 0.005 265 / .62); --sh-pop:0 0 0 1px var(--line2);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -208,6 +208,19 @@ mark.doc{background:var(--mod-bg);color:var(--mod-fg);padding:0 2px;border-radiu
 .toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%) translateY(20px);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:120;max-width:calc(100% - 32px)}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 @media print{body.imprimindo *{visibility:hidden}body.imprimindo #papel,body.imprimindo #papel *{visibility:visible}body.imprimindo #papel{position:absolute;left:0;top:0;width:100%;border:0;padding:0}}
+
+/* HUB TPC · sistema visual 3.0: cantos, profundidade e resposta ao ponteiro */
+.card,.pcard,.cc,.sum,.net,.twrap,.cf{border-radius:12px}
+.btn{border-radius:9px;transition:transform 240ms cubic-bezier(.16,1,.3,1),border-color 140ms,box-shadow 240ms}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:scale(.97)}
+.pcard,.cc,.card{transition:transform 240ms cubic-bezier(.16,1,.3,1),box-shadow 240ms,border-color 140ms}
+.pcard:hover{transform:translateY(-2px);box-shadow:0 14px 30px -18px oklch(20% 0.01 265 / .45)}
+.sum>div{transition:background-color 200ms}
+.sum>div:hover{background:var(--panel2)}
+table.txt tbody tr:hover td{background-image:linear-gradient(oklch(66% 0.19 40 / .06),oklch(66% 0.19 40 / .06))}
+.titlebar{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+@media (prefers-reduced-motion: reduce){.btn,.pcard,.cc,.card{transition:none}}
 </style>
 </head>
 <body>

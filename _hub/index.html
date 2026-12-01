@@ -5,49 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HUB Criminal · TPC Advogados</title>
 <meta name="description" content="Central de trabalho da área criminal da TPC Advogados: análise de provas, investigação em fontes públicas, pesquisa jurídica, cálculos penais, peças, documentos e gestão da carteira de processos.">
-<meta name="theme-color" content="#f5f1e8">
+<meta name="theme-color" content="#f6f6f4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Inter+Tight:wght@500..800&family=JetBrains+Mono:wght@400..600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/hub.css">
 <style>
-  .heroi { padding: clamp(36px, 8vw, 84px) 0 26px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 34px; align-items: center; }
+  .heroi { padding: clamp(40px, 8vw, 92px) 0 30px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 40px; align-items: center; }
   @media (max-width: 860px) { .heroi { grid-template-columns: minmax(0, 1fr); } }
-  .heroi h1 { font-size: clamp(40px, 7vw, 74px); line-height: 1.02; }
-  .heroi h1 em { font-style: italic; font-weight: 500; }
-  .selo { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 22px; box-shadow: var(--shadow); }
-  .selo .linha { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .selo .linha:last-child { border-bottom: 0; }
+  .heroi h1 { font-size: clamp(42px, 7vw, 78px); line-height: .98; letter-spacing: -.032em; }
+  .heroi h1 em { font-style: normal; font-weight: 750; }
+  .heroi .lead { margin-top: 18px; }
+  .selo { position: relative; border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-radius: 20px; padding: 22px 22px 14px; box-shadow: var(--shadow-lift); overflow: hidden; }
+  .selo::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--grad-accent); }
+  .selo .linha { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 10px 10px; margin: 0 -10px; border-radius: 10px; font-size: 14.5px; }
+  .selo .linha + .linha { border-top: 1px solid var(--line); }
   .selo .linha b { font-family: var(--serif); font-size: 24px; line-height: 1; }
   .ferramentas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
   @media (max-width: 380px) { .ferramentas { grid-template-columns: minmax(0, 1fr); } }
-  .ferr { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 22px; text-decoration: none; color: inherit; transition: transform var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out); min-height: 230px; }
-  a.ferr:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--ink), var(--shadow-lift); }
-  .ferr .num { font-family: var(--serif); font-size: 15px; color: var(--ink-3); }
-  .ferr h3 { font-size: 25px; margin: 0; }
-  .ferr p { margin: 0; color: var(--ink-2); font-size: 14.5px; flex: 1; }
-  .ferr .rodape-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .ferr.ativa { box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+  .ferr { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 22px; text-decoration: none; color: inherit; min-height: 230px; overflow: hidden; isolation: isolate; }
+  .ferr::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: radial-gradient(260px circle at var(--mx, 50%) var(--my, -999px), var(--accent), transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; opacity: 0; transition: opacity var(--dur-short) var(--ease-out); }
+  a.ferr:hover::after { opacity: 1; }
+  .ferr .num { align-self: flex-start; font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--ink-3); background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px; transition: color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+  a.ferr:hover .num { color: var(--ink); border-color: color-mix(in oklab, var(--accent) 50%, var(--line)); background: var(--accent-soft); }
+  .ferr h3 { font-size: 23px; margin: 2px 0 0; letter-spacing: -.014em; }
+  .ferr p { margin: 0; color: var(--ink-2); font-size: 14.5px; flex: 1; line-height: 1.55; }
+  .ferr .rodape-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 4px; }
   .ferr.breve { background: var(--surface-2); box-shadow: none; }
-  .ferr .seta { font-size: 20px; }
+  .ferr .seta { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; border: 1px solid var(--line); background: var(--surface); transition: transform var(--dur-med) var(--spring), background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
+  a.ferr:hover .seta { transform: translateX(3px) rotate(-45deg); background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .ferr:not([hidden]) { animation: od-surge 420ms var(--spring) both; }
   .principios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   @media (max-width: 760px) { .principios { grid-template-columns: minmax(0, 1fr); } }
-  .principios h3 { font-family: var(--sans); font-weight: 500; font-size: 18px; }
-  .selo a.linha { color: inherit; text-decoration: none; align-items: baseline; }
-  .selo a.linha:hover span { text-decoration: underline; }
+  .principios h3 { font-family: var(--serif); font-weight: 620; font-size: 19px; }
+  .selo a.linha { color: inherit; text-decoration: none; align-items: baseline; transition: background-color var(--dur-micro) var(--ease-out), padding var(--dur-short) var(--ease-out); }
+  .selo a.linha:hover { background: color-mix(in oklab, var(--accent) 7%, transparent); }
+  .selo a.linha:hover span { color: var(--ink); }
+  .selo a.linha span { transition: transform var(--dur-short) var(--spring); }
+  .selo a.linha:hover span { transform: translateX(4px); }
   .selo a.linha b { font-size: 20px; }
-  .busca-ferr { display: grid; gap: 10px; }
-  .busca-ferr input { font-size: 17px; min-height: 48px; }
+  .busca-ferr { display: grid; gap: 12px; }
+  .busca-ferr input { font-size: 17px; min-height: 52px; border-radius: 14px; padding-left: 46px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 16px 50%; box-shadow: var(--shadow); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2); border-radius: 99px; padding: 4px 12px; cursor: pointer; font: 500 13.5px var(--sans); }
-  .chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-  .categoria { scroll-margin-top: 16px; }
+  .chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 99px; padding: 5px 13px; cursor: pointer; font: 550 13.5px var(--sans); }
+  .chip:hover { border-color: var(--line-2); color: var(--ink); }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .categoria { scroll-margin-top: 80px; }
+  .categoria:not([hidden]) { animation: od-sobe 420ms var(--ease-out) both; }
+  .cat-cab { display: flex; align-items: end; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .cat-cab .sobretitulo { display: inline-block; font-family: var(--mono); font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
   .cat-cab h2 { margin: 0; }
   .recentes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .recentes a { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-key); padding: 8px 12px; text-decoration: none; color: var(--ink); font-size: 14.5px; }
-  .recentes a:hover { border-color: var(--ink); }
-  .recentes a span { color: var(--ink-3); font-family: var(--serif); margin-right: 6px; }
+  .recentes a { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 7px 14px 7px 8px; text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 500; box-shadow: var(--key-lit); transition: border-color var(--dur-micro) var(--ease-out), transform var(--dur-short) var(--spring); }
+  .recentes a:hover { border-color: var(--line-2); transform: translateY(-1px); }
+  .recentes a span { color: var(--ink-3); font-family: var(--mono); font-size: 12px; margin-right: 8px; background: var(--surface-2); border-radius: 99px; padding: 2px 7px; }
+  @media (prefers-reduced-motion: reduce) { .ferr:not([hidden]), .categoria:not([hidden]) { animation: none; } }
 </style>
+<link rel="stylesheet" href="assets/movimento.css">
 </head>
 <body>
 <header class="topo">

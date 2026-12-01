@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   const $ = s => document.querySelector(s), G = () => window.GPS, esc = s => window.HUB.esc(s);
-  const FPS = 30, TILE = 256, FONTE = "'Red Hat Text', 'Segoe UI', Arial, sans-serif", MONO = "'Red Hat Mono', Consolas, monospace";
+  const FPS = 30, TILE = 256, FONTE = "'Inter', 'Segoe UI', Arial, sans-serif", MONO = "'JetBrains Mono', Consolas, monospace";
   const URLS = { ruas: (z, x, y) => "https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png", sat: (z, x, y) => "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/" + z + "/" + y + "/" + x };
   const ATRIB = { ruas: "Mapa © colaboradores do OpenStreetMap", sat: "Imagem © Esri, Maxar, Earthstar Geographics" };
   function lib(url, cdn, ok) { if (ok()) return Promise.resolve(); return new Promise((res, rej) => { const t = i => { const u = [new URL(url, location.href).href, cdn][i]; if (!u) return rej(new Error("Não foi possível carregar o gerador de vídeo.")); const s = document.createElement("script"); s.src = u; s.onload = () => ok() ? res() : t(i + 1); s.onerror = () => { s.remove(); t(i + 1); }; document.head.appendChild(s); }; t(0); }); }
@@ -269,7 +269,7 @@
     try {
       barra(0.01, "Preparando o roteiro do vídeo…"); await espera(30);
       const pl = planejar(); cv.width = pl.W; cv.height = pl.H; const ctx = cv.getContext("2d", { alpha: false });
-      try { await Promise.all([document.fonts.load("600 20px 'Red Hat Text'"), document.fonts.load("500 20px 'Red Hat Mono'")]); } catch (e) { /* fontes do sistema */ }
+      try { await Promise.all([document.fonts.load("600 20px 'Inter'"), document.fonts.load("500 20px 'JetBrains Mono'")]); } catch (e) { /* fontes do sistema */ }
       if (pl.blocos.size > 2500) window.HUB.toast("O enquadramento exige muitos blocos de mapa (" + pl.blocos.size + "); o download pode demorar. Uma aproximação menor deixa o vídeo mais rápido de gerar.", 7000);
       await baixarBlocos(pl, CACHE); if (CANCELAR) throw new Error("cancelado");
       const cod = await codecH264(pl.W, pl.H), t0 = performance.now();
