@@ -119,6 +119,11 @@
         <label class="campo">Mês de ano<input type="text" id="rMes"></label>
       </div>
       <label class="campo" style="margin-top:12px">Nome do arquivo de saída<input type="text" id="nomeSaida" placeholder="Ex.: Anexos_Resposta_Acusacao_Fulano"></label>
+      <div class="grade g2" style="margin-top:12px">
+        <label class="campo">Dividir para o protocolo no tribunal<select id="limiteTrib"><option value="">Não dividir (um PDF único)</option></select></label>
+        <label class="campo" id="campoMbOrg" hidden>Limite por arquivo (MB)<input type="number" id="mbOrg" min="0.5" step="any" value="10"></label>
+      </div>
+      <p class="pequeno mudo" id="limiteInfo" style="margin:6px 0 0"></p>
       <p class="pequeno mudo" style="margin:8px 0 0">Rodapé: <span id="rodapePrevia"></span></p>
     </div>
 
@@ -140,6 +145,7 @@
       <p class="mudo" id="resumo"></p>
       <div id="avisosFinais"></div>
       <div class="linha-btns"><button type="button" class="btn" id="baixar">Baixar o PDF</button></div>
+      <div id="partes"></div>
       <h3 style="font-family:var(--sans);font-size:15px;font-weight:600;margin:18px 0 0">Folha de contato das capas</h3>
       <div class="folha-contato" id="contato"></div>
     </div>
@@ -154,6 +160,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script src="../assets/hub.js"></script>
+<script src="../vendor/jszip/jszip.min.js"></script>
+<script src="../assets/limites-tribunais.js"></script>
 <script src="capa.js"></script>
 <script src="drive.js"></script>
 <script type="module" src="app.js"></script>
