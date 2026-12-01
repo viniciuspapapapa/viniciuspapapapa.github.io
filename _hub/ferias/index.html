@@ -71,6 +71,53 @@
   .tl td.c.fim .barra { border-top-right-radius: 9px; border-bottom-right-radius: 9px; margin-right: 2px; }
   .tl tr.picos td { height: 22px; font-size: 10.5px; text-align: center; color: var(--ink-3); }
   .tl tr.picos td.alto { color: #fff; background: var(--pico); font-weight: 700; }
+  /* gráfico de Gantt */
+  :root { --g-barra: oklch(70% 0.025 250); --g-sel: oklch(20% 0.01 265); --g-fds: oklch(95.5% 0.004 265); --g-fer: oklch(95% 0.07 95); --g-pico: oklch(85% 0.16 92); --g-hoje: var(--ink-3); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --g-barra: oklch(55% 0.03 250); --g-sel: oklch(94% 0.005 265); --g-fds: oklch(23% 0.007 265); --g-fer: oklch(32% 0.06 95); --g-pico: oklch(78% 0.15 92); } }
+  :root[data-theme="dark"] { --g-barra: oklch(55% 0.03 250); --g-sel: oklch(94% 0.005 265); --g-fds: oklch(23% 0.007 265); --g-fer: oklch(32% 0.06 95); --g-pico: oklch(78% 0.15 92); }
+  .g-nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 12px; }
+  .g-nav input[type=date] { width: auto; min-width: 160px; }
+  .g-resumo { border-left: 3px solid var(--g-pico); padding: 4px 0 4px 14px; margin-bottom: 14px; }
+  .g-resumo h3 { font-size: 18px; margin: 0 0 6px; }
+  .g-resumo .chips-fora { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .g-resumo .chips-fora span { background: var(--g-sel); color: var(--paper); border-radius: 6px; padding: 3px 9px; font: 600 13px var(--sans); }
+  .g-resumo .chips-fora span small { font-weight: 400; opacity: .85; margin-left: 4px; }
+  .g-resumo p { margin: 0; font-size: 13.5px; color: var(--ink-3); }
+  .gantt { position: relative; overflow-x: auto; overflow-y: hidden; border-top: 1px solid var(--line); padding-bottom: 6px; outline: none; }
+  .gantt .g-in { position: relative; }
+  .gantt .g-col, .gantt .g-linha-v { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+  .gantt .g-col.fds { background: var(--g-fds); }
+  .gantt .g-col.fer { background: var(--g-fer); }
+  .gantt .g-linha-v.hoje { border-left: 1px dashed var(--g-hoje); }
+  .gantt .g-linha-v.sel { border-left: 1.5px solid var(--g-sel); }
+  .gantt .g-nomes { position: sticky; left: 0; z-index: 4; background: var(--surface); }
+  .gantt .g-cab { position: relative; height: 46px; border-bottom: 1px solid var(--ink); }
+  .gantt .g-cab .rot { position: absolute; left: 0; top: 14px; width: 190px; padding-left: 4px; font-size: 12.5px; color: var(--ink-3); background: var(--surface); height: 31px; z-index: 5; }
+  .gantt .g-mes { position: absolute; top: 4px; font: 650 14px var(--serif); white-space: nowrap; padding-left: 3px; }
+  .gantt .g-seg { position: absolute; top: 25px; font-size: 11px; color: var(--ink-3); transform: translateX(-2px); }
+  .gantt .g-hoje-rot { position: absolute; top: 2px; font-size: 11px; color: var(--ink-3); background: var(--surface); padding: 0 3px; transform: translateX(3px); }
+  .gantt .g-row { position: relative; height: 70px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .gantt .g-nome { position: absolute; left: 0; top: 0; bottom: 0; width: 190px; padding: 8px 8px 0 4px; background: var(--surface); z-index: 3; border-right: 1px solid var(--line); }
+  .gantt .g-nome b { display: block; font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gantt .g-nome small { display: block; font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+  .gantt .g-nome small strong { color: var(--ink); font-weight: 600; }
+  .gantt .g-barra { position: absolute; top: 24px; height: 22px; border-radius: 4px; background: var(--g-barra); transition: background-color .2s, transform .2s; }
+  .gantt .g-barra:hover { transform: translateY(-1px); filter: brightness(1.05); }
+  .gantt .g-barra.sel { background: var(--g-sel); }
+  .gantt .g-barra.plan { background-image: repeating-linear-gradient(45deg, transparent 0 5px, rgba(255,255,255,.45) 5px 8px); }
+  .gantt .g-volta { position: absolute; top: 28px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; padding-left: 6px; }
+  .gantt .g-hist { position: relative; height: 92px; cursor: pointer; }
+  .gantt .g-hist .g-nome { border-right: 1px solid var(--line); }
+  .gantt .g-h { position: absolute; bottom: 4px; background: var(--g-barra); border-radius: 1px 1px 0 0; }
+  .gantt .g-h.pico { background: var(--g-pico); }
+  .gantt .g-h.sel { outline: 1.5px solid var(--g-sel); }
+  .gantt .g-hn { position: absolute; font: 700 12px var(--sans); transform: translateX(-50%); }
+  .gantt .g-dsel { position: absolute; bottom: -24px; transform: translateX(-50%); background: var(--g-pico); color: oklch(20% 0.01 265); font: 700 12px var(--sans); padding: 2px 7px; border-radius: 5px; white-space: nowrap; z-index: 2; }
+  .gantt .g-fundo { height: 30px; }
+  .g-leg { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); margin: 10px 0 0; }
+  .g-leg i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; border: 1px solid var(--line); }
+  .g-leg i.hach { background: var(--g-barra) repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,.55) 4px 7px); }
+  @media (max-width: 640px) { .gantt .g-nome { width: 130px; } .gantt .g-cab .rot { width: 130px; } }
   table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   table.t th { text-align: left; color: var(--ink-3); font-weight: 500; border-bottom: 1px solid var(--line-2); padding: 6px; white-space: nowrap; }
   table.t td { border-bottom: 1px solid var(--line); padding: 6px; vertical-align: top; }
@@ -107,7 +154,7 @@
   <section class="heroi">
     <div class="sobretitulo">Ferramenta 33 · Gestão da equipe</div>
     <h1>Férias da equipe</h1>
-    <p class="lead">Escala de férias, recessos, folgas e licenças da equipe: cadastro dos advogados, lançamento pela data de início e pela quantidade de dias, quadro mensal em que cada dia mostra quem está fora e quem está trabalhando, linha do tempo, feriados, picos de ausência, regras de férias da CLT, saldo por pessoa e exportação para Excel e para o calendário do Outlook.</p>
+    <p class="lead">Escala de férias, recessos, folgas e licenças da equipe: cadastro dos advogados, lançamento pela data de início e pela quantidade de dias, quadro mensal em que cada dia mostra quem está fora e quem está trabalhando, gráfico de Gantt com o histograma de ausências, feriados, picos de ausência, regras de férias da CLT, saldo por pessoa e exportação para Excel e para o calendário do Outlook.</p>
     <div class="chips"><span>CLT, arts. 129 a 145</span><span>Lei 11.788/2008, art. 13</span><span>Recesso forense: CPC, art. 220</span><span>Dados cifrados neste navegador</span></div>
   </section>
 
@@ -116,7 +163,7 @@
       <div class="kpis" id="kpis"></div>
       <div class="abas" role="tablist" id="abas">
         <button class="aba" type="button" role="tab" data-aba="quadro" aria-selected="true">Quadro</button>
-        <button class="aba" type="button" role="tab" data-aba="linha" aria-selected="false">Linha do tempo</button>
+        <button class="aba" type="button" role="tab" data-aba="linha" aria-selected="false">Gantt</button>
         <button class="aba" type="button" role="tab" data-aba="ausencias" aria-selected="false">Férias e ausências <span class="cont" id="contAus"></span></button>
         <button class="aba" type="button" role="tab" data-aba="equipe" aria-selected="false">Equipe <span class="cont" id="contEq"></span></button>
         <button class="aba" type="button" role="tab" data-aba="dados" aria-selected="false">Configurações e dados</button>
@@ -143,8 +190,17 @@
 
       <!-- LINHA DO TEMPO -->
       <div class="painel" id="p-linha" role="tabpanel" hidden>
-        <p class="pequeno mudo" style="margin:12px 0 8px">Uma linha por pessoa no período do quadro; a última linha conta os ausentes de cada dia e destaca os picos. Passe o mouse sobre as barras para ver os detalhes.</p>
-        <div class="tl" id="tl"></div>
+        <div class="g-nav nao-imprimir">
+          <button type="button" class="btn sec peq" data-gdia="-1" aria-label="Dia anterior">←</button>
+          <input type="date" id="gDia" aria-label="Dia escolhido">
+          <button type="button" class="btn sec peq" data-gdia="1" aria-label="Próximo dia">→</button>
+          <button type="button" class="btn sec peq" id="gHoje">Hoje</button>
+          <button type="button" class="btn sec peq" id="gPico">Dia de pico</button>
+          <label class="check" style="font-size:14px;margin-left:6px"><input type="checkbox" id="gTodos"> Mostrar toda a equipe</label>
+        </div>
+        <div class="g-resumo" id="gResumo"></div>
+        <div class="gantt" id="gantt" tabindex="0" aria-label="Gráfico de Gantt das ausências; clique num dia para escolhê-lo"></div>
+        <div class="g-leg"><span><i style="background:var(--g-barra)"></i>Férias e ausências</span><span><i style="background:var(--g-sel)"></i>Fora no dia escolhido</span><span><i class="hach"></i>Planejada (a aprovar)</span><span><i style="background:var(--g-fds)"></i>Fim de semana</span><span><i style="background:var(--g-fer)"></i>Feriado nacional, local ou Carnaval</span><span><i style="background:var(--g-pico)"></i>Pico de ausências</span></div>
       </div>
 
       <!-- AUSÊNCIAS -->
