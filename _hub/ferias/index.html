@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Férias da equipe · HUB TPC</title>
+<meta name="description" content="Escala de férias e ausências da equipe: cadastro dos advogados, lançamento por início e quantidade de dias, quadro mensal clicável com quem está fora e quem está trabalhando, linha do tempo, feriados, picos de ausência, regras da CLT, saldo e exportações.">
+<meta name="theme-color" content="#f6f6f4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Inter+Tight:wght@500..800&family=JetBrains+Mono:wght@400..600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/hub.css">
+<style>
+  [hidden] { display: none !important; }
+  .heroi { padding: 34px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .chips span { font-size: 13px; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-3); color: var(--ink-2); }
+  .bloco { padding: 18px; margin-bottom: 14px; }
+  .bloco > h2 { font-size: 22px; margin-bottom: 4px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 10px; margin: 6px 0 12px; }
+  .kpi { background: var(--surface-2); border-radius: var(--radius-key); padding: 10px 12px; }
+  .kpi small { display: block; color: var(--ink-3); font-size: 12.5px; } .kpi b { font-size: 20px; }
+  .kpi.alerta { box-shadow: inset 3px 0 0 var(--accent); }
+  /* cores dos tipos de ausência */
+  :root { --t-ferias: oklch(68% 0.16 45); --t-recesso: oklch(64% 0.13 200); --t-folga: oklch(66% 0.13 150); --t-licenca: oklch(60% 0.15 300); --t-outro: oklch(60% 0.02 265); --pico: oklch(58% 0.19 27); }
+  .leg { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--ink-2); margin: 8px 0 12px; align-items: center; }
+  .leg i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
+  .navq { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 10px; }
+  .navq .campo { min-width: 170px; }
+  .quadro-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .quadro-wrap { grid-template-columns: minmax(0, 1fr); } }
+  .meses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+  .mes { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; background: var(--surface); }
+  .mes h3 { font-size: 15px; margin: 0 0 6px; }
+  .grade7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .grade7 .cab { font: 600 11px var(--sans); color: var(--ink-3); text-align: center; padding: 2px 0; }
+  .dia { position: relative; min-height: 46px; border-radius: 8px; border: 1px solid transparent; background: var(--surface-2); padding: 3px 4px; cursor: pointer; font: 500 12px var(--sans); color: var(--ink); text-align: left; display: flex; flex-direction: column; gap: 2px; transition: transform .15s, box-shadow .15s, border-color .15s; }
+  .dia:hover { border-color: var(--line-2); transform: translateY(-1px); }
+  .dia.vazio { background: none; cursor: default; pointer-events: none; }
+  .dia.fds { background: color-mix(in oklab, var(--surface-3) 70%, transparent); color: var(--ink-3); }
+  .dia.feriado { background: color-mix(in oklab, var(--info) 16%, var(--surface)); }
+  .dia.facultativo { background: color-mix(in oklab, var(--info) 9%, var(--surface)); }
+  .dia.hoje .n { background: var(--ink); color: var(--on-ink); border-radius: 99px; padding: 0 5px; }
+  .dia.pico { box-shadow: inset 0 0 0 2px var(--pico); }
+  .dia.sel { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+  .dia .pts { display: flex; flex-wrap: wrap; gap: 2px; }
+  .dia .pts i { width: 7px; height: 7px; border-radius: 50%; }
+  .dia .qt { font-size: 10.5px; color: var(--ink-3); }
+  .dia.fora { border-color: var(--accent); background: var(--accent-soft); }
+  .painel-dia { position: sticky; top: 72px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 14px; box-shadow: var(--shadow); }
+  .painel-dia h3 { font-size: 16px; margin: 0 0 2px; }
+  .painel-dia ul { list-style: none; margin: 6px 0 12px; padding: 0; }
+  .painel-dia li { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+  .painel-dia li:last-child { border-bottom: 0; }
+  .painel-dia li i { width: 9px; height: 9px; border-radius: 50%; flex: none; transform: translateY(1px); }
+  .painel-dia small { color: var(--ink-3); }
+  .tag-t { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; color: #fff; }
+  /* linha do tempo */
+  .tl { overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); max-height: 70vh; }
+  .tl table { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+  .tl th, .tl td { padding: 0; height: 30px; }
+  .tl thead th { position: sticky; top: 0; background: var(--surface); z-index: 2; font-weight: 500; color: var(--ink-3); min-width: 22px; text-align: center; border-bottom: 1px solid var(--line); font-size: 10.5px; }
+  .tl thead th.m1 { border-left: 1px solid var(--line-2); }
+  .tl .nome { position: sticky; left: 0; background: var(--surface); z-index: 3; min-width: 170px; max-width: 170px; padding: 0 10px; text-align: left; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--line); }
+  .tl td.c { min-width: 22px; border-bottom: 1px solid var(--line); }
+  .tl td.c.fds { background: color-mix(in oklab, var(--surface-3) 60%, transparent); }
+  .tl td.c.fer { background: color-mix(in oklab, var(--info) 14%, transparent); }
+  .tl td.c.hoje { box-shadow: inset 2px 0 0 var(--ink); }
+  .tl .barra { height: 18px; border-radius: 0; margin: 0 -1px; }
+  .tl td.c.ini .barra { border-top-left-radius: 9px; border-bottom-left-radius: 9px; margin-left: 2px; }
+  .tl td.c.fim .barra { border-top-right-radius: 9px; border-bottom-right-radius: 9px; margin-right: 2px; }
+  .tl tr.picos td { height: 22px; font-size: 10.5px; text-align: center; color: var(--ink-3); }
+  .tl tr.picos td.alto { color: #fff; background: var(--pico); font-weight: 700; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.t th { text-align: left; color: var(--ink-3); font-weight: 500; border-bottom: 1px solid var(--line-2); padding: 6px; white-space: nowrap; }
+  table.t td { border-bottom: 1px solid var(--line); padding: 6px; vertical-align: top; }
+  .alertas { margin: 4px 0 0; padding-left: 16px; color: var(--bad); font-size: 12.5px; }
+  .alertas li.info { color: var(--ink-3); }
+  .mini { border: 1px solid var(--line-2); background: var(--surface); border-radius: 6px; font: 500 12.5px var(--sans); padding: 3px 9px; cursor: pointer; color: var(--ink); white-space: nowrap; }
+  .mini:hover { border-color: var(--ink); }
+  .mini.perigo { color: var(--bad); }
+  .calc { font-size: 13.5px; color: var(--ink-2); margin: 8px 0 0; }
+  .avisos-form { margin: 8px 0 0; }
+  .rolagem { overflow: auto; max-height: 520px; border: 1px solid var(--line); border-radius: var(--radius-key); margin-top: 10px; }
+  .estado { font-size: 14px; color: var(--ink-2); margin: 8px 0 0; }
+  @media print {
+    .topo, .rodape, .abas, .navq, .painel-dia, .nao-imprimir, .heroi .chips, #kpis { display: none !important; }
+    .painel[hidden] { display: none !important; }
+    .quadro-wrap { grid-template-columns: 1fr; }
+    .dia { min-height: 34px; }
+  }
+</style>
+<link rel="stylesheet" href="../assets/movimento.css">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <a class="marca" href="../" aria-label="HUB TPC, página inicial"><span class="marca-tpc">TPC</span><span class="marca-txt"><b>HUB</b> Criminal</span></a>
+    <nav class="migalha" aria-label="Você está em"><span>/</span><span>Férias da equipe</span></nav>
+    <div class="espaco"></div>
+    <button class="btn-icone" type="button" onclick="HUB.alternarTema()" aria-label="Alternar tema claro ou escuro" title="Tema"><span data-tema-icone>☾</span></button>
+  </div>
+</header>
+<div class="faixa"></div>
+
+<main class="wrap">
+  <section class="heroi">
+    <div class="sobretitulo">Ferramenta 33 · Gestão da equipe</div>
+    <h1>Férias da equipe</h1>
+    <p class="lead">Escala de férias, recessos, folgas e licenças da equipe: cadastro dos advogados, lançamento pela data de início e pela quantidade de dias, quadro mensal em que cada dia mostra quem está fora e quem está trabalhando, linha do tempo, feriados, picos de ausência, regras de férias da CLT, saldo por pessoa e exportação para Excel e para o calendário do Outlook.</p>
+    <div class="chips"><span>CLT, arts. 129 a 145</span><span>Lei 11.788/2008, art. 13</span><span>Recesso forense: CPC, art. 220</span><span>Dados cifrados neste navegador</span></div>
+  </section>
+
+  <section class="secao" style="padding-top:18px">
+    <div class="card bloco">
+      <div class="kpis" id="kpis"></div>
+      <div class="abas" role="tablist" id="abas">
+        <button class="aba" type="button" role="tab" data-aba="quadro" aria-selected="true">Quadro</button>
+        <button class="aba" type="button" role="tab" data-aba="linha" aria-selected="false">Linha do tempo</button>
+        <button class="aba" type="button" role="tab" data-aba="ausencias" aria-selected="false">Férias e ausências <span class="cont" id="contAus"></span></button>
+        <button class="aba" type="button" role="tab" data-aba="equipe" aria-selected="false">Equipe <span class="cont" id="contEq"></span></button>
+        <button class="aba" type="button" role="tab" data-aba="dados" aria-selected="false">Configurações e dados</button>
+      </div>
+
+      <!-- QUADRO -->
+      <div class="painel" id="p-quadro" role="tabpanel">
+        <div class="navq nao-imprimir">
+          <button type="button" class="btn sec peq" data-mover="-1" aria-label="Mês anterior">‹</button>
+          <label class="campo">A partir de<input type="month" id="qIni"></label>
+          <label class="campo">Meses no quadro<select id="qMeses"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option><option>12</option></select></label>
+          <button type="button" class="btn sec peq" data-mover="1" aria-label="Próximo mês">›</button>
+          <label class="campo">Mostrar<select id="qPessoa"><option value="">Toda a equipe</option></select></label>
+          <button type="button" class="btn sec peq" id="hojeBtn">Hoje</button>
+          <button type="button" class="btn sec peq" onclick="window.print()">Imprimir</button>
+        </div>
+        <p class="pequeno mudo" style="margin:10px 0 0">Clique em qualquer dia do quadro para ver quem está fora e quem está trabalhando.</p>
+        <div class="leg" id="legenda"></div>
+        <div class="quadro-wrap">
+          <div class="meses" id="meses"></div>
+          <aside class="painel-dia" id="painelDia"><p class="pequeno mudo" style="margin:0">Escolha um dia no quadro.</p></aside>
+        </div>
+      </div>
+
+      <!-- LINHA DO TEMPO -->
+      <div class="painel" id="p-linha" role="tabpanel" hidden>
+        <p class="pequeno mudo" style="margin:12px 0 8px">Uma linha por pessoa no período do quadro; a última linha conta os ausentes de cada dia e destaca os picos. Passe o mouse sobre as barras para ver os detalhes.</p>
+        <div class="tl" id="tl"></div>
+      </div>
+
+      <!-- AUSÊNCIAS -->
+      <div class="painel" id="p-ausencias" role="tabpanel" hidden>
+        <h3 style="font-size:17px;margin:16px 0 6px" id="tituloForm">Lançar férias ou ausência</h3>
+        <form id="fAus" autocomplete="off">
+          <div class="grade g4">
+            <label class="campo">Pessoa<select id="aPessoa" required></select></label>
+            <label class="campo">Tipo<select id="aTipo"></select></label>
+            <label class="campo">Início<input type="date" id="aIni" required></label>
+            <label class="campo">Dias corridos<input type="number" id="aDias" min="1" max="120" value="15" required></label>
+            <label class="campo">Fim (último dia fora)<input type="date" id="aFim" required></label>
+            <label class="campo">Retorno ao trabalho<input type="text" id="aRetorno" readonly tabindex="-1"></label>
+            <label class="campo">Substituto nos processos<select id="aSubst"></select></label>
+            <label class="campo">Situação<select id="aStatus"><option value="planejada">Planejada (a aprovar)</option><option value="aprovada">Aprovada</option><option value="cancelada">Cancelada</option></select></label>
+            <label class="campo" style="grid-column:span 2">Período aquisitivo de referência (opcional)<input type="text" id="aAquisitivo" placeholder="Ex.: 02/2026 a 01/2027"></label>
+            <label class="campo" style="grid-column:span 2">Observações<input type="text" id="aObs" placeholder="Ex.: venda de 10 dias (abono), viagem, contato de emergência…"></label>
+          </div>
+          <p class="calc" id="aCalc"></p>
+          <ul class="alertas avisos-form" id="aAvisos"></ul>
+          <div class="linha-btns" style="margin-top:10px"><button type="submit" class="btn" id="aSalvar">Lançar</button><button type="button" class="btn sec" id="aCancelar" hidden>Cancelar a edição</button></div>
+        </form>
+        <div class="filtros navq" style="margin-top:20px">
+          <label class="campo">Pessoa<select id="fPessoa"><option value="">Todas</option></select></label>
+          <label class="campo">Tipo<select id="fTipo"><option value="">Todos</option></select></label>
+          <label class="campo">Situação<select id="fStatus"><option value="">Todas</option><option value="planejada">Planejada</option><option value="aprovada">Aprovada</option><option value="emcurso">Em curso</option><option value="concluida">Concluída</option><option value="cancelada">Cancelada</option></select></label>
+          <label class="campo">Ano<select id="fAno"><option value="">Todos</option></select></label>
+        </div>
+        <div class="rolagem"><table class="t"><thead><tr><th>Pessoa</th><th>Tipo</th><th>Período</th><th>Dias</th><th>Situação</th><th>Substituto</th><th>Observações e alertas</th><th></th></tr></thead><tbody id="tbAus"></tbody></table></div>
+        <details class="cfg" style="margin-top:16px"><summary><b>Lista em texto</b> (importar ou copiar a escala)</summary>
+          <p class="pequeno mudo" style="margin:10px 0 6px">Uma pessoa por linha, no formato <b>Nome: dd/mm/aaaa a dd/mm/aaaa</b>; vários períodos da mesma pessoa podem vir na mesma linha separados por ponto e vírgula. Nomes ainda não cadastrados entram na equipe automaticamente.</p>
+          <textarea id="txtLista" rows="7" placeholder="Fulano de Tal: 21/12/2026 a 04/01/2027&#10;Beltrana: 05/01/2027 a 19/01/2027; 10/03/2027 a 14/03/2027"></textarea>
+          <div class="linha-btns" style="margin-top:8px"><button type="button" class="btn sec" id="importarLista">Importar como férias aprovadas</button><button type="button" class="btn sec" id="gerarLista">Gerar a lista atual</button><span class="pequeno" id="estLista"></span></div>
+        </details>
+      </div>
+
+      <!-- EQUIPE -->
+      <div class="painel" id="p-equipe" role="tabpanel" hidden>
+        <h3 style="font-size:17px;margin:16px 0 6px" id="tituloPessoa">Incluir pessoa na equipe</h3>
+        <form id="fPes" autocomplete="off">
+          <div class="grade g4">
+            <label class="campo" style="grid-column:span 2">Nome<input type="text" id="pNome" required></label>
+            <label class="campo">Cargo<select id="pCargo"><option>Sócio</option><option selected>Advogado</option><option>Advogado associado</option><option>Estagiário</option><option>Assistente jurídico</option><option>Secretária</option><option>Outro</option></select></label>
+            <label class="campo">Vínculo<select id="pRegime"><option value="clt">Empregado (CLT)</option><option value="associado">Sócio ou associado</option><option value="estagio">Estágio (Lei 11.788/2008)</option><option value="outro">Outro</option></select></label>
+            <label class="campo">OAB<input type="text" id="pOab" placeholder="Ex.: MG 123.456"></label>
+            <label class="campo">Núcleo ou área<input type="text" id="pArea" placeholder="Ex.: Criminal"></label>
+            <label class="campo">E-mail<input type="email" id="pEmail"></label>
+            <label class="campo">Dias de férias por ano<input type="number" id="pDireito" min="0" max="60" value="30"></label>
+            <label class="campo">Início do período aquisitivo (admissão)<input type="date" id="pAquis"></label>
+            <label class="campo">Prazo para gozar as férias vencidas<input type="date" id="pLimite"></label>
+            <label class="check" style="align-self:end;font-size:14px"><input type="checkbox" id="pAtivo" checked> Ativo na equipe</label>
+          </div>
+          <div class="linha-btns" style="margin-top:10px"><button type="submit" class="btn" id="pSalvar">Incluir</button><button type="button" class="btn sec" id="pCancelar" hidden>Cancelar a edição</button></div>
+        </form>
+        <div class="navq" style="margin-top:16px"><label class="campo">Ano do saldo<select id="eAno"></select></label></div>
+        <div class="rolagem"><table class="t"><thead><tr><th>Nome</th><th>Cargo e vínculo</th><th>Direito</th><th>Férias no ano</th><th>Saldo</th><th>Período aquisitivo vigente</th><th>Próxima ausência</th><th>Alertas</th><th></th></tr></thead><tbody id="tbEq"></tbody></table></div>
+      </div>
+
+      <!-- DADOS -->
+      <div class="painel" id="p-dados" role="tabpanel" hidden>
+        <div class="grade g3" style="margin-top:14px">
+          <label class="campo">Pico: ausentes ao mesmo tempo a partir de<input type="number" id="cPico" min="1" max="50" value="2"></label>
+          <label class="campo">Mínimo de pessoas trabalhando em dia útil<input type="number" id="cMin" min="0" max="50" value="0"></label>
+          <label class="campo">Contar como ausência<select id="cPlanej"><option value="sim">Aprovadas e planejadas</option><option value="nao">Só as aprovadas</option></select></label>
+        </div>
+        <label class="campo" style="margin-top:10px">Feriados locais e recessos do escritório (um por linha: dd/mm Nome, ou dd/mm/aaaa Nome para um ano só)<textarea id="cLocais" rows="5"></textarea></label>
+        <p class="pequeno mudo" style="margin:6px 0 0">Os feriados nacionais, a Sexta-feira Santa, o Carnaval e Corpus Christi já são considerados. Os de Belo Horizonte (15/08 e 08/12) vêm preenchidos; ajuste para a cidade de cada escritório.</p>
+        <div class="linha-btns" style="margin-top:16px">
+          <button type="button" class="btn" id="xlsx">Exportar para Excel</button>
+          <button type="button" class="btn sec" id="ics">Calendário (.ics) para Outlook e Google</button>
+          <button type="button" class="btn sec" id="backup">Baixar cópia de segurança</button>
+          <button type="button" class="btn sec" id="restaurarBtn">Restaurar cópia</button><input type="file" id="restaurar" accept=".json,.hubferias" hidden>
+          <button type="button" class="btn sec perigo" id="apagarTudo">Apagar todos os dados</button>
+        </div>
+        <p class="estado" id="estDados"></p>
+        <p class="pequeno mudo">A escala fica cifrada neste navegador com a chave do HUB. Para levá-la a outro computador ou entregá-la a outra pessoa da gestão, baixe a cópia de segurança e restaure-a no outro navegador.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <div class="wrap"><b>TPC ADVOGADOS</b> · HUB. Escala de férias e ausências da equipe, guardada cifrada neste navegador.</div>
+</footer>
+<script src="../assets/hub.js"></script>
+<script src="calendario.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -135,6 +135,12 @@ _hub/  (publicada cifrada em hub/)
   imagens/
     app.js                    Análise de imagens: SHA-256/512, metadados EXIF/XMP/IPTC/GPS (exifr), indícios de edição, ELA,
                               comparação perceptual (pHash e dHash), pesquisa reversa guiada e relatório Word
+  ferias/                     Ferramenta 33, Férias da equipe
+    calendario.js             Feriados nacionais e locais, Carnaval, recesso forense, dias corridos e úteis, regras de
+                              férias da CLT (art. 134, §§ 1º e 3º)
+    app.js                    Equipe, lançamentos, quadro mensal clicável, linha do tempo, saldo, alertas (picos,
+                              substituto ausente, mínimo de pessoas), lista em texto, Excel, .ics e cópia de segurança;
+                              dados cifrados no IndexedDB com a chave do HUB
   whatsapp/                   Ferramenta 32, Organizador do WhatsApp
     leitor.js                 Leitura do _chat.txt exportado (Android e iPhone; português, inglês e espanhol; 24 h ou
                               AM/PM; dia/mês ou mês/dia), vínculo das mídias às mensagens, tipos e numeração dos documentos
