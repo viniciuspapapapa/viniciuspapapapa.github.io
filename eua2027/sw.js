@@ -1,8 +1,8 @@
 // Service worker do app EUA 2027: funciona offline depois do primeiro acesso.
 // App e dados: rede primeiro (para receber atualizações), cache como reserva.
 // Documentos cifrados e fontes: cache primeiro (não mudam).
-const CACHE = 'eua27-v8';
-const BASE = ['./', 'index.html', 'app.js?v=8', 'dados.bin', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
+const CACHE = 'eua27-v9';
+const BASE = ['./', 'index.html', 'app.js?v=9', 'dados.bin', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).then(() => self.skipWaiting()));
@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const mesmo = url.origin === location.origin;
-  const fonte = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
+  const fonte = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || url.hostname === 'cdnjs.cloudflare.com';
   if (!mesmo && !fonte) return;
   if (fonte || /\/docs\/.+\.bin$/.test(url.pathname)) {
     e.respondWith(caches.match(req).then((r) => r || fetch(req).then((res) => { if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone())); return res; })));
