@@ -289,6 +289,7 @@ function atualizarTela() {
   if (th) th.innerHTML = listaComentarios(th.dataset.thread);
   const digitando = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
   if ($('.sheet') || digitando) { SYNC.pend = true; atualizarIndicador(); return; }
+  if (rota().tab === 'campings') { atualizarIndicador(); return; }
   const y = window.scrollY; render(); window.scrollTo(0, y);
 }
 function pillSync() {
@@ -526,10 +527,11 @@ const TABS = [
   { id: 'inicio', nome: 'Início', ic: 'home' },
   { id: 'roteiro', nome: 'Roteiro', ic: 'map' },
   { id: 'lugares', nome: 'Lugares', ic: 'compass' },
+  { id: 'campings', nome: 'Campings', ic: 'tent' },
   { id: 'gastos', nome: 'Gastos', ic: 'wallet' },
   { id: 'grupo', nome: 'Grupo', ic: 'users' },
 ];
-const ALIAS = { ajustes: 'util/mais', explorar: 'lugares', 'viagem/docs': 'grupo/arquivos', 'viagem/voos': 'roteiro/reservas', 'viagem/hoteis': 'roteiro/reservas', 'viagem/motorhome': 'roteiro/motorhome', 'viagem/checklist': 'inicio', 'viagem/info': 'util/mais', viagem: 'grupo/arquivos', 'roteiro/alternativas': 'lugares' };
+const ALIAS = { 'roteiro/campings': 'campings', ajustes: 'util/mais', explorar: 'lugares', 'viagem/docs': 'grupo/arquivos', 'viagem/voos': 'roteiro/reservas', 'viagem/hoteis': 'roteiro/reservas', 'viagem/motorhome': 'roteiro/motorhome', 'viagem/checklist': 'inicio', 'viagem/info': 'util/mais', viagem: 'grupo/arquivos', 'roteiro/alternativas': 'lugares' };
 function rota() {
   let h = location.hash.replace(/^#\/?/, '');
   if (ALIAS[h]) h = ALIAS[h];
@@ -544,7 +546,7 @@ window.addEventListener('hashchange', () => {
 });
 function render() {
   const r = rota();
-  const corpo = { inicio: vInicio, roteiro: vRoteiro, lugares: vLugares, gastos: vGastos, grupo: vGrupo, util: vUtil }[r.tab](r.sub);
+  const corpo = { inicio: vInicio, roteiro: vRoteiro, lugares: vLugares, gastos: vGastos, grupo: vGrupo, util: vUtil, campings: vCampingsAba }[r.tab](r.sub);
   const n = naoLidas();
   const fab = r.tab === 'gastos' ? `<button class="btn primary fab" data-a="novoGasto">${ic('plus')}Novo gasto</button>`
     : r.tab === 'lugares' ? `<button class="btn primary fab" data-a="novoLugar">${ic('plus')}Adicionar</button>`
@@ -652,10 +654,9 @@ function cardDia(d, compacto = false) {
 
 // ------------------------------------------------------------------ ROTEIRO (dia a dia, voos e hotéis, motorhome)
 function vRoteiro(sub) {
-  const aba = ['reservas', 'motorhome', 'campings'].includes(sub) ? sub : 'dias';
-  const s = seg('roteiro', aba, [['dias', 'Dia a dia'], ['reservas', 'Reservas'], ['motorhome', 'Motorhome'], ['campings', 'Campings']]);
+  const aba = ['reservas', 'motorhome'].includes(sub) ? sub : 'dias';
+  const s = seg('roteiro', aba, [['dias', 'Dia a dia'], ['reservas', 'Voos e hotéis'], ['motorhome', 'Motorhome']]);
   if (aba === 'reservas') return cab('Reservas', 'Voos e hotéis') + s + vReservas();
-  if (aba === 'campings') return cab('Onde dormir com o motorhome', 'Campings') + s + vCampings();
   if (aba === 'motorhome') return cab('14 a 24 de abril', 'Motorhome') + s + vMotorhome();
   const dias = diasViagem(); const hoje = isoHoje();
   const r = D.roteiros.find((x) => x.id === rotaAtual());
@@ -1197,23 +1198,90 @@ async function testarAvisos() {
   } catch { toast('Não foi possível enviar o teste.'); }
 }
 
-// Campings: sugestões por parada, com fotos e avaliações no Google, reserva e rota.
-function vCampings() {
-  const r = D.roteiros.find((x) => x.id === rotaAtual());
-  const noites = (c) => r.dias.filter((d) => d.camp?.q === c.q).map((d) => ddmm(d.data));
-  const ordemCid = (c) => { const i = D.cidades.findIndex((x) => x.id === c); return i < 0 ? 99 : i; };
-  const doRoteiro = r.dias.filter((d) => d.camp).map((d) => ({ d, c: D.campings.find((c) => c.q === d.camp.q) }));
-  const grupos = [...new Set(D.campings.map((c) => c.cidade))].sort((a, b) => ordemCid(a) - ordemCid(b));
-  return `<div class="card"><h3>Pernoites da opção ${r.id}</h3><p class="xs mute">${esc(r.nome)}</p>
-    ${doRoteiro.map(({ d, c }) => `<a class="fl" href="#camp-${c ? c.id : ''}" data-a="irCamp" data-id="${c ? c.id : ''}"><span class="num small" style="width:48px;font-weight:800;color:var(--acc-text)">${ddmm(d.data)}</span><span class="grow small">${esc(c ? c.nome : d.camp.nome)}</span>${ic('chev', 'sm')}</a>`).join('')}</div>
-  ${grupos.map((cid) => `<h2 class="sec">${esc(D.cidades.find((x) => x.id === cid)?.nome || cid)}</h2><div class="stack">${D.campings.filter((c) => c.cidade === cid).map((c) => { const n = noites(c); return `<article class="card" id="camp-${c.id}" style="scroll-margin-top:16px;${n.length ? 'border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)' : ''}">
-      <div class="between"><h3>${esc(c.nome)}</h3>${n.length ? `<span class="tag acc">${ic('tent', 'sm')}${n.join(', ')}</span>` : ''}</div>
+// ------------------------------------------------------------------ CAMPINGS (aba própria, com mapa dos roteiros)
+// Leaflet (cdnjs, versão fixa com SRI) e mapa padrão do OpenStreetMap (sem chave; no tema escuro, com cores invertidas). O traçado de cada roteiro vem
+// pronto e cifrado em dados.bin (D.mapa.rotas); os marcadores usam as coordenadas de D.campings.
+const COR_ROTA = { A: '#E8590C', B: '#2563EB', C: '#15803D' };
+const LEAFLET = {
+  js: ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', 'sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g=='],
+  css: ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw=='],
+};
+let carregandoLeaflet = null;
+function carregarLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (carregandoLeaflet) return carregandoLeaflet;
+  carregandoLeaflet = new Promise((ok, erro) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = LEAFLET.css[0]; css.integrity = LEAFLET.css[1]; css.crossOrigin = 'anonymous';
+    const js = document.createElement('script'); js.src = LEAFLET.js[0]; js.integrity = LEAFLET.js[1]; js.crossOrigin = 'anonymous';
+    js.onload = () => ok(); js.onerror = () => { carregandoLeaflet = null; erro(new Error('leaflet')); };
+    document.head.append(css, js);
+  });
+  return carregandoLeaflet;
+}
+// Pernoites do roteiro, na ordem, agrupando noites seguidas no mesmo camping.
+function pernoites(r) {
+  const out = [];
+  for (const d of r.dias) {
+    if (!d.camp) continue;
+    const c = D.campings.find((x) => x.q === d.camp.q); if (!c) continue;
+    const ja = out.find((x) => x.c.id === c.id);
+    if (ja) ja.noites.push(d.data); else out.push({ c, noites: [d.data] });
+  }
+  return out.map((x, i) => ({ ...x, n: i + 1 }));
+}
+const alternativasDe = (r, pern) => { const cid = new Set(pern.map((x) => x.c.cidade)); const usados = new Set(pern.map((x) => x.c.id)); return D.campings.filter((c) => cid.has(c.cidade) && !usados.has(c.id)); };
+const nomeCidade = (c) => D.cidades.find((x) => x.id === c)?.nome || '';
+const btnSite = (c) => `<a class="btn sm" href="${esc(c.reservar)}" target="_blank" rel="noopener">${ic('ext', 'sm')}${/google\.com\/search/.test(c.reservar) ? 'Buscar reserva' : 'Site e reserva'}</a>`;
+function vCampingsAba(sub) {
+  const id = D.roteiros.some((x) => x.id === sub) ? sub : rotaAtual();
+  const r = D.roteiros.find((x) => x.id === id);
+  const cor = COR_ROTA[id] || 'var(--acc)';
+  const pern = pernoites(r); const alts = alternativasDe(r, pern);
+  const s = seg('campings', id, D.roteiros.map((x) => [x.id, `Opção ${x.id}`]));
+  const cartao = ({ c, noites, n }) => {
+    const aqui = alts.filter((a) => a.cidade === c.cidade);
+    return `<article class="card" id="cp-${c.id}" style="scroll-margin-top:16px">
+      <div class="row top"><span class="mk" style="background:${cor};flex:0 0 30px">${n}</span><div class="grow"><h3>${esc(c.nome)}</h3><p class="xs mute">${noites.map((d) => `${semana(d)} ${ddmm(d)}`).join(', ')} · ${noites.length} ${noites.length === 1 ? 'noite' : 'noites'} · ${esc(nomeCidade(c.cidade))}</p></div></div>
       <div class="meta"><span class="tag">${esc(c.tipo)}</span><span class="tag">${esc(c.hookups)}</span></div>
       <p class="small" style="color:var(--ink2);margin-top:8px">${esc(c.desc)}</p>
-      <div class="acts">${btnGoogle(c.q)}<a class="btn sm" href="${esc(c.reservar)}" target="_blank" rel="noopener">${ic('ext', 'sm')}Reservar</a><a class="btn sm" href="${esc(mapsIr(c.q))}" target="_blank" rel="noopener">${ic('nav', 'sm')}Como chegar</a></div>
-    </article>`; }).join('')}</div>`).join('')}
-  <p class="xs mute" style="margin-top:16px">“Ver no Google” mostra fotos, avaliações e localização. Campings dentro dos parques costumam abrir reservas com meses de antecedência; os demais links levam ao site ou à busca da reserva.</p>`;
+      <div class="acts">${btnGoogle(c.q)}${btnSite(c)}<button class="btn sm" data-a="focoCamp" data-id="${c.id}">${ic('pin', 'sm')}No mapa</button></div>
+      ${aqui.length ? `<p class="xs mute" style="margin-top:10px">Alternativas nesta parada: ${aqui.map((a) => `<button data-a="focoCamp" data-id="${a.id}" style="color:var(--acc-text);font-weight:700">${esc(a.nome)}</button>`).join(' · ')}</p>` : ''}
+    </article>`;
+  };
+  return cab('Mapa dos roteiros do motorhome', 'Campings', `${esc(r.nome)} · ${esc(r.milhas)}${id === rotaAtual() ? ' · roteiro escolhido' : ''}`) + s + `
+  <div id="mapa" class="mapa" role="region" aria-label="Mapa da opção ${id} com os campings"><div class="empty" style="padding-top:120px">${ic('map')}<p>Carregando o mapa…</p></div></div>
+  <div class="legenda"><span><i class="pt" style="background:${cor}"></i>Pernoite (número = ordem)</span><span><i class="pt alt"></i>Alternativa na parada</span><span><i class="pt base"></i>Cruise America</span></div>
+  <p class="xs mute" style="margin-top:6px">Toque num ponto para abrir a página no Google (fotos e avaliações) e o site de reserva.</p>
+  <h2 class="sec">Pernoites da opção ${id} <span class="small mute num">${pern.reduce((a, x) => a + x.noites.length, 0)} noites</span></h2>
+  <div class="stack">${pern.map(cartao).join('')}</div>
+  ${alts.length ? `<h2 class="sec">Outras opções nas mesmas paradas</h2><div class="card" style="padding:4px 16px">${alts.map((c) => `<div class="fl" id="cp-${c.id}" style="scroll-margin-top:16px;align-items:flex-start"><span class="mk alt" style="flex:0 0 22px;margin-top:4px">${ic('tent', 'sm')}</span><span class="grow"><b style="display:block;font-size:15px">${esc(c.nome)}</b><span class="xs mute">${esc(nomeCidade(c.cidade))} · ${esc(c.tipo)} · ${esc(c.hookups)}</span><span class="acts" style="display:flex">${btnGoogle(c.q, '')}${btnSite(c)}</span></span></div>`).join('')}</div>` : ''}
+  <p class="xs mute" style="margin-top:16px">Campings dentro dos parques nacionais costumam abrir reservas com meses de antecedência e esgotam primeiro. O traçado segue as estradas e não inclui os trechos de shuttle, barco ou Uber.</p>`;
 }
+const MAPA = { map: null, marc: {}, id: null };
+async function montarMapa(id) {
+  const el = $('#mapa'); if (!el) return;
+  try { await carregarLeaflet(); } catch { el.innerHTML = `<div class="empty" style="padding-top:110px">${ic('alert')}<p>Não foi possível carregar o mapa. Verifique a conexão.</p></div>`; return; }
+  if (!$('#mapa')) return;
+  if (MAPA.map) { MAPA.map.remove(); MAPA.map = null; }
+  el.innerHTML = '';
+  const r = D.roteiros.find((x) => x.id === id); const cor = COR_ROTA[id] || '#E8590C';
+  const escuro = S.tema === 'dark' || (!S.tema && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  el.classList.toggle('escuro', !!escuro);
+  const map = L.map(el, { scrollWheelZoom: false, tap: true, zoomSnap: 0.5 });
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  const linhas = (D.mapa?.rotas?.[id] || []).map((l) => L.polyline(l.pontos, { color: cor, weight: 4, opacity: 0.9, lineJoin: 'round' }).addTo(map));
+  const pern = pernoites(r); const alts = alternativasDe(r, pern);
+  const pop = (c, linha) => `<div class="pop"><b>${esc(c.nome)}</b><br><small>${linha}</small><br><a href="${esc(mapsVer(c.q))}" target="_blank" rel="noopener">Página no Google</a><a class="s" href="${esc(c.reservar)}" target="_blank" rel="noopener">Site e reserva</a></div>`;
+  MAPA.marc = {};
+  for (const c of alts) MAPA.marc[c.id] = L.marker([c.lat, c.lon], { icon: L.divIcon({ className: '', html: `<span class="mk alt">${ic('tent', 'sm')}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }), title: c.nome, zIndexOffset: 0 }).bindPopup(pop(c, `Alternativa · ${esc(c.tipo)} · ${esc(c.hookups)}`)).addTo(map);
+  for (const { c, noites, n } of pern) MAPA.marc[c.id] = L.marker([c.lat, c.lon], { icon: L.divIcon({ className: '', html: `<span class="mk" style="background:${cor}">${n}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] }), title: c.nome, zIndexOffset: 1000 }).bindPopup(pop(c, `${noites.map(ddmm).join(', ')} · ${esc(c.hookups)}`)).addTo(map);
+  const b = D.mapa?.base;
+  if (b) L.marker([b.lat, b.lon], { icon: L.divIcon({ className: '', html: `<span class="mk base">${ic('rv', 'sm')}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] }), title: b.nome, zIndexOffset: 500 }).bindPopup(`<div class="pop"><b>${esc(b.nome)}</b><br><small>Retirada 14/04 · devolução 24/04</small><br><a href="${esc(mapsVer(b.q))}" target="_blank" rel="noopener">Página no Google</a></div>`).addTo(map);
+  const grupo = L.featureGroup([...linhas, ...Object.values(MAPA.marc)]);
+  map.fitBounds(grupo.getBounds(), { padding: [24, 24] });
+  MAPA.map = map; MAPA.id = id;
+}
+depoisRender.campings = (sub) => { const id = D.roteiros.some((x) => x.id === sub) ? sub : rotaAtual(); montarMapa(id); };
 
 // ------------------------------------------------------------------ voos, hotéis, checklist (formulários)
 function formVoo(pid, grupoIni = 'volta', v = null) {
@@ -1350,7 +1418,11 @@ const A = {
   ativarAvisos: () => ativarAvisos(),
   desativarAvisos: () => desativarAvisos(),
   testarAvisos: () => testarAvisos(),
-  irCamp: (t) => document.getElementById('camp-' + t.dataset.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+  focoCamp: (t) => {
+    const m = MAPA.marc[t.dataset.id]; if (!m || !MAPA.map) return;
+    $('#mapa')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    MAPA.map.setView(m.getLatLng(), 12, { animate: true }); setTimeout(() => m.openPopup(), 350);
+  },
   itemToggle: (t) => { const r = S.sync.conf[t.dataset.id]; if (!r) return; const feito = !r.v.feito; S.sync.conf[t.dataset.id] = { ...r, v: { ...r.v, feito, porFeito: feito ? S.eu || '' : '' }, ts: Date.now() }; salvar(); render(); navigator.vibrate?.(10); },
   itemDel: (t) => { const r = S.sync.conf[t.dataset.id]; if (!r) return; S.sync.conf[t.dataset.id] = { ...r, del: true, ts: Date.now() }; salvar(); render(); },
   limparLista: (t) => { for (const x of itensDe(t.dataset.id)) if (x.v.feito) S.sync.conf[x.id] = { ...S.sync.conf[x.id], del: true, ts: Date.now() }; salvar(); render(); },
